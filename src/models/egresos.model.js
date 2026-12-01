@@ -34,7 +34,7 @@ async function verificarStock(q, productos, accion) {
 // Las categorías son dinámicas (tabla categorias_egreso), acá no se validan.
 // `periodo` filtra por el período propio del egreso, o el del pago de sueldo
 // asociado cuando la categoría es 'sueldo' (join a pagos_empleado).
-function construirFiltro({ id, categoria, id_proveedor, id_producto, id_empleado, id_vehiculo, metodo_pago, fletero, descripcion, periodo, fechaDesde, fechaHasta } = {}) {
+function construirFiltro({ id, categoria, id_proveedor, id_producto, id_empleado, id_vehiculo, metodo_pago, fletero, descripcion, periodo, fechaDesde, fechaHasta, estadoPago } = {}) {
   const wheres = []
   const params = []
   if (id)           { wheres.push('e.id = ?');                         params.push(id) }
@@ -49,6 +49,8 @@ function construirFiltro({ id, categoria, id_proveedor, id_producto, id_empleado
   if (periodo)      { wheres.push('COALESCE(e.periodo, pe.periodo) = ?'); params.push(periodo) }
   if (fechaDesde)   { wheres.push('e.fecha >= ?');                     params.push(fechaDesde) }
   if (fechaHasta)   { wheres.push('e.fecha <= ?');                     params.push(fechaHasta) }
+  if (estadoPago === 'pendiente') wheres.push('e.pendiente_pago = 1')
+  if (estadoPago === 'pagado')    wheres.push('e.pendiente_pago = 0')
   return { where: wheres.length ? 'WHERE ' + wheres.join(' AND ') : '', params }
 }
 
@@ -62,7 +64,7 @@ const EgresosModel = {
   // ni chofer de la flota. `q`: la transacción de quien llama (para crear pago y carga juntos).
   async crear({ fecha, categoria, descripcion, monto, metodo_pago, fletero, periodo, id_proveedor, id_producto, id_empleado, id_vehiculo, datos_extra, origen, id_usuario,
                 cantidad, subtotal_material, costo_final_flete, id_stock_ingreso,
-                hora, nro_factura, nro_remito, litros, id_chofer, id_combustible, carga_tercero }, q = null) {
+                hora, nro_factura, nro_remito, litros, id_chofer, id_combustible, carga_tercero, pendiente_pago }, q = null) {
     if (!categoria) throw new Error('Elegí una categoría válida.')
     // El fletero escrito queda dado de alta en Fleteros (o toma el nombre como está guardado)
     fletero = await FleterosModel.asegurar(fletero, q || query)
@@ -70,8 +72,8 @@ const EgresosModel = {
     const { rows } = await (q || query)(`
       INSERT INTO egresos (fecha, categoria, descripcion, monto, metodo_pago, fletero, periodo, id_proveedor, id_producto, id_empleado, id_vehiculo, datos_extra, origen, id_usuario,
                            cantidad, subtotal_material, costo_final_flete, id_stock_ingreso,
-                           hora, nro_factura, nro_remito, litros, id_chofer, id_combustible, carga_tercero)
-      VALUES (COALESCE(?, to_char(CURRENT_DATE, 'YYYY-MM-DD')), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           hora, nro_factura, nro_remito, litros, id_chofer, id_combustible, carga_tercero, pendiente_pago)
+      VALUES (COALESCE(?, to_char(CURRENT_DATE, 'YYYY-MM-DD')), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       RETURNING id
     `, [fecha || null, categoria, descripcion || '', parseFloat(monto) || 0, metodo_pago || null, fletero,
         (periodo || '').trim() || null, id_proveedor || null, id_producto || null, id_empleado || null, id_vehiculo || null,
@@ -79,7 +81,7 @@ const EgresosModel = {
         cantidad == null ? null : cantidad, subtotal_material == null ? null : subtotal_material,
         costo_final_flete == null ? null : costo_final_flete, id_stock_ingreso || null,
         CombustibleModel.horaHHMM(hora), CombustibleModel.texto(nro_factura), CombustibleModel.texto(nro_remito),
-        litrosNum > 0 ? litrosNum : null, id_chofer || null, id_combustible || null, carga_tercero ? 1 : 0])
+        litrosNum > 0 ? litrosNum : null, id_chofer || null, id_combustible || null, carga_tercero ? 1 : 0, pendiente_pago ? 1 : 0])
     return rows[0].id
   },
 
@@ -122,16 +124,21 @@ const EgresosModel = {
   async resumen(filtros = {}) {
     const { where, params } = construirFiltro(filtros)
     const rows = (await query(`
-      SELECT e.categoria, COUNT(*) AS c, COALESCE(SUM(e.monto),0) AS s
+      SELECT e.categoria, e.pendiente_pago, COUNT(*) AS c, COALESCE(SUM(e.monto),0) AS s
       FROM egresos e
       LEFT JOIN pagos_empleado pe ON pe.id = e.id_pago_empleado
       ${where}
-      GROUP BY e.categoria
+      GROUP BY e.categoria, e.pendiente_pago
     `, params)).rows
+    // Lo pendiente de pago todavía no salió: no entra en el total ni en el desglose por categoría
     const porCategoria = {}
-    let total = 0, count = 0
-    rows.forEach(r => { porCategoria[r.categoria] = { monto: Number(r.s), count: Number(r.c) }; total += Number(r.s); count += Number(r.c) })
-    return { total, count, porCategoria, ...(await EgresosModel.resumenMaterial(filtros)) }
+    let total = 0, count = 0, pendiente = 0, pendienteCount = 0
+    rows.forEach(r => {
+      if (Number(r.pendiente_pago)) { pendiente += Number(r.s); pendienteCount += Number(r.c); return }
+      const c = porCategoria[r.categoria] || (porCategoria[r.categoria] = { monto: 0, count: 0 })
+      c.monto += Number(r.s); c.count += Number(r.c); total += Number(r.s); count += Number(r.c)
+    })
+    return { total, count, pendiente, pendienteCount, porCategoria, ...(await EgresosModel.resumenMaterial(filtros)) }
   },
 
   // Material comprado según los filtros: por producto y, dentro de cada uno, por proveedor.
@@ -245,7 +252,7 @@ const EgresosModel = {
         UPDATE egresos SET fecha = COALESCE(?, fecha), descripcion = ?, monto = ?, metodo_pago = ?, fletero = ?, periodo = ?,
                            id_proveedor = ?, id_producto = ?, id_empleado = ?, id_vehiculo = ?, datos_extra = ?,
                            cantidad = ?, subtotal_material = ?, costo_final_flete = ?,
-                           hora = ?, nro_factura = ?, nro_remito = ?, litros = ?, id_chofer = ?, id_combustible = ?, carga_tercero = ?
+                           hora = ?, nro_factura = ?, nro_remito = ?, litros = ?, id_chofer = ?, id_combustible = ?, carga_tercero = ?, pendiente_pago = ?
         WHERE id = ?
       `, [datos.fecha || null, datos.descripcion || '', parseFloat(datos.monto) || 0, datos.metodo_pago || null, fletero,
           (datos.periodo || '').trim() || null, datos.id_proveedor || null, datos.id_producto || null,
@@ -254,9 +261,19 @@ const EgresosModel = {
           datos.subtotal_material == null ? null : datos.subtotal_material,
           datos.costo_final_flete == null ? null : datos.costo_final_flete,
           CombustibleModel.horaHHMM(datos.hora), CombustibleModel.texto(datos.nro_factura), CombustibleModel.texto(datos.nro_remito),
-          litros > 0 ? litros : null, datos.id_chofer || null, id_combustible || null, datos.carga_tercero ? 1 : 0, id])
+          litros > 0 ? litros : null, datos.id_chofer || null, id_combustible || null, datos.carga_tercero ? 1 : 0, datos.pendiente_pago ? 1 : 0, id])
       return { antes: e, stockMovido }
     })
+  },
+
+  // La compra se pagó: deja de ser pendiente. `fecha` es el día del pago, y `metodo_pago` el
+  // medio (si no se da, queda el que tenía). Devuelve false si no existe o no estaba pendiente.
+  async marcarPagado(id, { fecha, metodo_pago } = {}) {
+    const { rows } = await query(`
+      UPDATE egresos SET pendiente_pago = 0, fecha = COALESCE(?, fecha), metodo_pago = COALESCE(?, metodo_pago)
+      WHERE id = ? AND pendiente_pago = 1 RETURNING id
+    `, [fecha || null, metodo_pago || null, id])
+    return rows.length > 0
   },
 
   // Fleteros ya cargados en alguna compra de material, para el desplegable del filtro.

@@ -28,7 +28,8 @@
     const cant = Number(e.cantidad) || 0
     const u = e.producto_unidad ? ' ' + e.producto_unidad : ''
     const filas = [
-      ['Fecha de pago', formatFecha(e.fecha)],
+      ['Estado', Number(e.pendiente_pago) ? 'Pendiente de pago' : 'Pagado'],
+      [Number(e.pendiente_pago) ? 'Fecha de la compra' : 'Fecha de pago', formatFecha(e.fecha)],
       ['Categoría', catLabel(e.categoria)],
       ['Monto', money(e.monto)],
       ['Método de pago', METODO[e.metodo_pago] || e.metodo_pago],
@@ -123,11 +124,13 @@
   <a href="<%= presetHref('mes') %>"    class="periodo-chip <%= filtros.preset==='mes'    ? 'is-active' : '' %>">Este mes</a>
 </div>
 
-<div class="stat-cards" style="grid-template-columns:repeat(2,minmax(0,1fr));max-width:560px">
+<div class="stat-cards" style="grid-template-columns:repeat(3,minmax(0,1fr));max-width:840px">
   <div class="stat-card stat-card--danger"><div class="stat-card__icon"><%- icon('chart',{size:20}) %></div>
     <div class="stat-card__body"><span class="stat-card__value"><%= money(resumen.total) %></span><span class="stat-card__label">Total egresos · <%= periodoLabel %></span></div></div>
   <div class="stat-card stat-card--neutral"><div class="stat-card__icon"><%- icon('receipt',{size:20}) %></div>
-    <div class="stat-card__body"><span class="stat-card__value"><%= resumen.count %></span><span class="stat-card__label">Registros</span></div></div>
+    <div class="stat-card__body"><span class="stat-card__value"><%= resumen.count %></span><span class="stat-card__label">Registros pagados</span></div></div>
+  <a href="/compras?estadoPago=pendiente<%= filtros.preset ? '&preset=' + filtros.preset : '' %>" class="stat-card stat-card--warning text-decoration-none"><div class="stat-card__icon"><%- icon('clock',{size:20}) %></div>
+    <div class="stat-card__body"><span class="stat-card__value"><%= money(resumen.pendiente) %></span><span class="stat-card__label">Pendiente de pago · <%= resumen.pendienteCount %> compra(s)</span></div></a>
 </div>
 
 <!-- Desglose por categoría -->
@@ -182,12 +185,18 @@
 
     <!-- Comunes a todas las categorías -->
     <div class="row g-2 align-items-end mb-2">
-      <div class="col-md-3"><label class="form-label">Categoría</label>
+      <div class="col-md-2"><label class="form-label">Categoría</label>
         <select name="categoria" id="fCategoria" class="form-select form-select-sm">
           <option value="">Todas</option>
           <% categorias.forEach(c => { %><option value="<%= c.clave %>" <%= filtros.categoria===c.clave?'selected':'' %>><%= c.etiqueta %><%= c.activo ? '' : ' (inactiva)' %></option><% }) %>
         </select></div>
-      <div class="col-md-3"><label class="form-label">Método de pago</label>
+      <div class="col-md-2"><label class="form-label">Estado de pago</label>
+        <select name="estadoPago" class="form-select form-select-sm">
+          <option value="">Todos</option>
+          <option value="pendiente" <%= filtros.estadoPago==='pendiente'?'selected':'' %>>Pendiente de pago</option>
+          <option value="pagado" <%= filtros.estadoPago==='pagado'?'selected':'' %>>Pagado</option>
+        </select></div>
+      <div class="col-md-2"><label class="form-label">Método de pago</label>
         <select name="metodoPago" class="form-select form-select-sm">
           <option value="">Todos</option>
           <% Object.keys(METODO).forEach(m => { %><option value="<%= m %>" <%= filtros.metodoPago===m?'selected':'' %>><%= METODO[m] %></option><% }) %>
@@ -281,8 +290,9 @@
       </tr></thead>
       <tbody>
         <% egresos.forEach(e => { %>
-        <tr>
-          <td><small class="text-muted"><%= formatFecha(e.fecha) %></small></td>
+        <tr class="<%= Number(e.pendiente_pago) ? 'table-warning' : '' %>">
+          <td><small class="text-muted"><%= formatFecha(e.fecha) %></small>
+            <% if (Number(e.pendiente_pago)) { %><span class="badge rounded-pill bg-warning text-dark d-block mt-1">Pendiente de pago</span><% } %></td>
           <td><span class="badge rounded-pill px-3 <%= catBadge(e.categoria) %>"><%= catLabel(e.categoria) %></span>
             <% if (e.origen === 'alerta') { %><small class="text-muted d-block">auto · alerta</small><% } %></td>
           <td><%= e.descripcion || '—' %>
@@ -302,10 +312,14 @@
           </td>
           <td><small class="text-muted"><%= e.fletero || '—' %></small></td>
           <td><small class="text-muted"><%= METODO[e.metodo_pago] || '—' %></small></td>
-          <td class="text-end fw-semibold text-danger"><%= money(e.monto) %></td>
+          <td class="text-end fw-semibold <%= Number(e.pendiente_pago) ? 'text-warning-emphasis' : 'text-danger' %>"><%= money(e.monto) %></td>
           <td class="text-center text-nowrap">
             <button type="button" class="btn btn-sm btn-outline-secondary btn-ver-compra" title="Ver compra"
                     data-detalle="<%= JSON.stringify(detalleCompra(e)) %>"><%- icon('eye', { size: 15 }) %></button>
+            <% if (Number(e.pendiente_pago)) { %>
+              <button type="button" class="btn btn-sm btn-success btn-pagar-compra" title="Marcar como pagada"
+                      data-id="<%= e.id %>" data-monto="<%= money(e.monto) %>" data-metodo="<%= e.metodo_pago || '' %>"><%- icon('checkCircle', { size: 15 }) %> Pagar</button>
+            <% } %>
             <% if (editable(e)) { %>
               <a href="/compras/<%= e.id %>/editar" class="btn btn-sm btn-outline-secondary" title="Editar compra"><%- icon('edit', { size: 15 }) %></a>
             <% } %>
@@ -338,6 +352,43 @@
     <% } %>
   </div>
 </div>
+
+<!-- Marcar una compra pendiente como pagada -->
+<div class="modal fade" id="modalPagarCompra" tabindex="-1" aria-labelledby="modalPagarCompraTitulo">
+  <div class="modal-dialog">
+    <form method="POST" class="modal-content" id="formPagarCompra">
+      <div class="modal-header modal-header-dark">
+        <h6 class="modal-title text-white fw-bold" id="modalPagarCompraTitulo">Marcar como pagada</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-3">Compra por <strong id="pagarCompraMonto"></strong>. Desde esta fecha cuenta como dinero que salió.</p>
+        <div class="mb-3"><label class="form-label">Fecha de pago</label>
+          <input type="date" name="fecha" class="form-control" max="<%= hoyISO() %>" value="<%= hoyISO() %>"></div>
+        <div><label class="form-label">Método de pago</label>
+          <select name="metodo_pago" id="pagarCompraMetodo" class="form-select">
+            <option value="">—</option>
+            <% Object.keys(METODO).forEach(m => { %><option value="<%= m %>"><%= METODO[m] %></option><% }) %>
+          </select></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-sm btn-success">Confirmar pago</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  (function () {
+    const modal = document.getElementById('modalPagarCompra')
+    document.querySelectorAll('.btn-pagar-compra').forEach(btn => btn.addEventListener('click', () => {
+      document.getElementById('formPagarCompra').action = '/compras/' + btn.dataset.id + '/pagar'
+      document.getElementById('pagarCompraMonto').textContent = btn.dataset.monto
+      document.getElementById('pagarCompraMetodo').value = btn.dataset.metodo
+      bootstrap.Modal.getOrCreateInstance(modal).show()
+    }))
+  })()
+</script>
 
 <!-- Ver compra: el detalle completo del registro (lo arma detalleCompra() en cada botón) -->
 <div class="modal fade" id="modalVerCompra" tabindex="-1" aria-labelledby="modalVerCompraTitulo">

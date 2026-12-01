@@ -69,6 +69,7 @@ const SQL_UNION = `
   LEFT JOIN categorias_egreso ce ON ce.clave = e.categoria
   LEFT JOIN empleados em ON em.id = e.id_empleado
   LEFT JOIN proveedores p ON p.id = e.id_proveedor
+  WHERE e.pendiente_pago = 0
 `
 
 // N° de operación escrito a mano → número (misma regla que TransaccionesModel)

@@ -33,7 +33,7 @@ const SQL_MOVIMIENTOS = `
   SELECT CASE WHEN e.origen = 'tercero' THEN 'transferencia' ELSE 'pago' END, e.id, e.id_proveedor, e.fecha, e.created_at,
          COALESCE(NULLIF(e.descripcion, ''), 'Pago'), 0, COALESCE(e.monto, 0), e.id_vehiculo, e.id_transaccion, e.metodo_pago
   FROM egresos e
-  WHERE e.id_proveedor IS NOT NULL
+  WHERE e.id_proveedor IS NOT NULL AND e.pendiente_pago = 0
 `
 
 const EstacionesModel = {

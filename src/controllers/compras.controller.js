@@ -66,7 +66,7 @@ const MSG_OTRO_CON_IMPACTA = 'Con "Otro" la carga no va a ningún camión de la 
 async function auditarEdicion(id, antes, usuario) {
   const campos = ['fecha', 'categoria', 'descripcion', 'monto', 'metodo_pago', 'id_proveedor', 'id_producto', 'cantidad',
     'subtotal_material', 'costo_final_flete', 'fletero', 'id_empleado', 'id_vehiculo', 'periodo', 'hora', 'nro_factura',
-    'nro_remito', 'litros', 'id_chofer', 'id_combustible', 'carga_tercero']
+    'nro_remito', 'litros', 'id_chofer', 'id_combustible', 'carga_tercero', 'pendiente_pago']
   const resumen = {}
   campos.forEach(c => { if (antes[c] != null && antes[c] !== '') resumen[c] = antes[c] })
   await registrarAuditoria({ entidad_tipo: 'egreso', entidad_id: id, accion: 'editar', usuario, detalle: { antes: resumen } })
@@ -77,13 +77,14 @@ const ComprasController = {
   async index(req, res) {
     try {
       const { categoria, proveedor, producto, empleado, vehiculo, metodoPago, fletero, descripcion, periodo: periodoSueldo,
-              preset, fechaDesde, fechaHasta } = req.query
+              preset, fechaDesde, fechaHasta, estadoPago: estadoQ } = req.query
+      const estadoPago = ['pendiente', 'pagado'].includes(estadoQ) ? estadoQ : ''
       const periodo = resolverPeriodo({ preset, desde: fechaDesde, hasta: fechaHasta })
       const filtros = {
         categoria: categoria || null, id_proveedor: proveedor || null, id_producto: producto || null,
         id_empleado: empleado || null, id_vehiculo: vehiculo || null, metodo_pago: metodoPago || null,
         fletero: fletero || null, descripcion: descripcion || null, periodo: periodoSueldo || null,
-        fechaDesde: periodo.desde, fechaHasta: periodo.hasta,
+        fechaDesde: periodo.desde, fechaHasta: periodo.hasta, estadoPago: estadoPago || null,
       }
       // Recién registrado un sueldo: el banner ofrece el recibo
       const reciboId = /^\d+$/.test(String(req.query.recibo || '')) ? Number(req.query.recibo) : null
@@ -100,6 +101,7 @@ const ComprasController = {
           empleado: empleado || '', vehiculo: vehiculo || '', metodoPago: metodoPago || '',
           fletero: fletero || '', descripcion: descripcion || '', periodo: periodoSueldo || '',
           preset: periodo.preset || '', fechaDesde: periodo.desde || '', fechaHasta: periodo.hasta || '',
+          estadoPago,
         },
         ...(await datosForm()),
       })
@@ -126,6 +128,9 @@ const ComprasController = {
       // Fecha de pago: puede ser anterior al día de carga (que queda en created_at), no futura
       const errFecha = fecha ? leerFechaPago(fecha).error : null
       if (errFecha) { req.flash('error', errFecha); return res.redirect('/compras/nueva') }
+
+      // Compra sin pagar todavía (no aplica al sueldo, que se registra al pagarse)
+      const pendiente_pago = req.body.pendiente_pago === '1'
 
       const cat = await CategoriasEgresoModel.obtenerPorClave(categoria)
       if (!cat || !cat.activo) { req.flash('error', 'Elegí una categoría válida.'); return res.redirect('/compras/nueva') }
@@ -173,11 +178,11 @@ const ComprasController = {
           await EgresosModel.crear({
             fecha: dia, categoria, descripcion: obs || 'Compra de material', monto: montoNum, metodo_pago: metodo_pago || null,
             fletero: fletero || null, id_proveedor: id_proveedor || null, id_producto: id_producto || null,
-            cantidad: cant, subtotal_material: subtotalMaterial, costo_final_flete: fleteFinal, id_stock_ingreso: idIngreso,
+            cantidad: cant, subtotal_material: subtotalMaterial, costo_final_flete: fleteFinal, id_stock_ingreso: idIngreso, pendiente_pago,
             origen: 'manual', id_usuario: req.session.user?.id,
           }, q)
         })
-        req.flash('success', 'Registrado en el libro de compras / pagos.')
+        req.flash('success', pendiente_pago ? 'Compra registrada como pendiente de pago.' : 'Registrado en el libro de compras / pagos.')
         return res.redirect('/compras')
       }
 
@@ -204,7 +209,7 @@ const ComprasController = {
         id_producto:  cat.campos.includes('producto')  ? (id_producto || null) : null,
         id_empleado:  cat.campos.includes('empleado')  ? (id_empleado || null) : null,
         id_vehiculo:  cat.campos.includes('vehiculo')  ? cc.id_vehiculo : null,
-        datos_extra: datosExtra,
+        datos_extra: datosExtra, pendiente_pago,
         origen: 'manual', id_usuario: req.session.user?.id,
       }
 
@@ -242,7 +247,7 @@ const ComprasController = {
 
       await EgresosModel.crear(egreso)
 
-      req.flash('success', 'Registrado en el libro de compras / pagos.')
+      req.flash('success', pendiente_pago ? 'Registrado como pendiente de pago.' : 'Registrado en el libro de compras / pagos.')
       res.redirect('/compras')
     } catch (err) { console.error(err); req.flash('error', err.message || 'Error al registrar.'); res.redirect('/compras/nueva') }
   },
@@ -277,7 +282,8 @@ const ComprasController = {
       const errFecha = b.fecha ? leerFechaPago(b.fecha).error : null
       if (errFecha) { req.flash('error', errFecha); return res.redirect(volver) }
       const usuario = req.session.user?.id
-      const comunes ={ fecha: b.fecha || e.fecha, descripcion: (b.descripcion || '').trim(), metodo_pago: b.metodo_pago || null }
+      const comunes = { fecha: b.fecha || e.fecha, descripcion: (b.descripcion || '').trim(), metodo_pago: b.metodo_pago || null,
+                        pendiente_pago: e.categoria === 'sueldo' ? false : b.pendiente_pago === '1' }
 
       // Sueldo (o cualquier pago a empleado): se corrige el pago de la ficha y su recibo
       if (e.categoria === 'sueldo' && e.id_pago_empleado) {
@@ -356,6 +362,19 @@ const ComprasController = {
         : 'Compra / pago corregido.')
       res.redirect('/compras')
     } catch (err) { console.error(err); req.flash('error', err.message || 'Error al guardar los cambios.'); res.redirect(volver) }
+  },
+
+  // La compra pendiente se pagó: pasa a pagada, con el día y el método del pago
+  async marcarPagado(req, res) {
+    try {
+      const { fecha, metodo_pago } = req.body
+      const errFecha = fecha ? leerFechaPago(fecha).error : null
+      if (errFecha) { req.flash('error', errFecha); return res.redirect('/compras?estadoPago=pendiente') }
+      const ok = await EgresosModel.marcarPagado(req.params.id, { fecha: fecha || hoyISO(), metodo_pago: metodo_pago || null })
+      if (ok) await registrarAuditoria({ entidad_tipo: 'egreso', entidad_id: req.params.id, accion: 'pagar', usuario: req.session.user?.id, detalle: {} })
+      req.flash(ok ? 'success' : 'error', ok ? 'Compra marcada como pagada.' : 'La compra no existe o ya estaba pagada.')
+    } catch (err) { console.error(err); req.flash('error', err.message || 'Error al marcar como pagada.') }
+    res.redirect('/compras?estadoPago=pendiente')
   },
 
   // Baja: se deshace todo lo que la operación movió (ver EgresosModel.eliminar)
