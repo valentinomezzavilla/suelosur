@@ -81,6 +81,34 @@ function diaLargoVezza(dia) {
   return m && mes ? `${Number(m[3])} de ${mes} de ${m[1]}` : ''
 }
 
+// Se avisa en el inicio cuando faltan este número de días o menos (y también si ya venció).
+const DIAS_DE_AVISO = 3
+
+const tituloDeAlerta = (dias) => (dias < 0 ? 'Tu pago a VEZZA está vencido' : dias === 0 ? 'Tu pago a VEZZA vence hoy' : `Tu pago a VEZZA vence en ${dias} ${dias === 1 ? 'día' : 'días'}`)
+
+/**
+ * El plan que hay que pagar primero, si alguno vence en `umbral` días o menos. Solo cuentan los planes activos que se pagan a mano:
+ * el que tiene débito automático activo lo cobra VEZZA solo. Si hay varios, el más urgente. Devuelve null si no hay nada que avisar.
+ */
+function alertaDePago(cuenta, umbral = DIAS_DE_AVISO) {
+  const planes = Array.isArray(cuenta && cuenta.suscripciones) ? cuenta.suscripciones : []
+  const urgentes = planes
+    .filter((s) => s && s.estado === 'activa' && !s.debito_activo && typeof s.cobro_dias === 'number' && Number.isFinite(s.cobro_dias) && s.cobro_dias <= umbral)
+    .sort((a, b) => a.cobro_dias - b.cobro_dias)
+  const s = urgentes[0]
+  if (!s) return null
+  return {
+    titulo: tituloDeAlerta(s.cobro_dias),
+    plan: s.plan,
+    dias: s.cobro_dias,
+    vencimiento: s.pago_hasta || null,
+    monto: s.monto,
+    moneda: s.moneda,
+    // Si hay portal al que ir a pagar (el mismo criterio que el botón de la pantalla de cuenta).
+    puedePagar: /^https?:\/\//.test(cuenta.portal_url || ''),
+  }
+}
+
 /** "faltan 3 días" / "vence hoy" / "venció hace 2 días". */
 function diasVezza(dias) {
   if (dias === null || dias === undefined) return ''
@@ -90,4 +118,4 @@ function diasVezza(dias) {
   return dias < 0 ? `venció hace ${n} ${unidad}` : `faltan ${n} ${unidad}`
 }
 
-module.exports = { NUMERO_COMPROBANTE, LEYENDA_COMPROBANTE, leerComprobante, resumirComprobante, detallarComprobante, montoVezza, diaLargoVezza, diasVezza }
+module.exports = { NUMERO_COMPROBANTE, LEYENDA_COMPROBANTE, DIAS_DE_AVISO, leerComprobante, resumirComprobante, detallarComprobante, montoVezza, diaLargoVezza, diasVezza, alertaDePago }

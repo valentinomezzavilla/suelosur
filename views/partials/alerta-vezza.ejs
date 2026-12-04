@@ -1,0 +1,24 @@
+<%#
+  Aviso en el inicio del dueño cuando el pago a VEZZA vence en 3 días o menos (o ya venció), con el botón para pagar en el portal
+  de VEZZA (el sistema no cobra nada). Recibe `alertaVezza` (null = no se muestra nada) y `formatoVezza` ({ monto, dia }).
+%>
+<% if (locals.alertaVezza) {
+     const a = alertaVezza, vencido = a.dias < 0
+     const detalle = [a.plan, formatoVezza.monto(a.monto, a.moneda), a.vencimiento ? (vencido ? 'venció el ' : 'vence el ') + formatoVezza.dia(a.vencimiento) : ''].filter(Boolean).join(' · ') %>
+  <div id="alerta-vezza" class="alert <%= vencido ? 'alert-danger' : 'alert-warning' %> shadow-sm d-flex flex-wrap align-items-center gap-3 mb-3" role="<%= vencido ? 'alert' : 'status' %>">
+    <%# Un <div>, no un <span>: .alert > span se estira (está pensado para el texto del aviso). %>
+    <div class="flex-shrink-0"><%- icon('alert', { size: 22 }) %></div>
+    <div class="flex-grow-1 text-start">
+      <div class="fw-semibold"><%= a.titulo %></div>
+      <div class="small"><%= detalle %></div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <% if (a.puedePagar) { %>
+        <form method="post" action="/vezza/acceder" target="_blank" rel="noopener">
+          <button type="submit" class="btn btn-naranja">Pagar en el portal de VEZZA <%- icon('arrowRight', { size: 15 }) %></button>
+        </form>
+      <% } %>
+      <a href="/vezza" class="btn btn-outline-secondary bg-white text-dark text-decoration-none">Ver mi cuenta</a>
+    </div>
+  </div>
+<% } %>

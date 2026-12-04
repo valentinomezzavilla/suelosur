@@ -1,4 +1,5 @@
 'use strict'
+const { alertaDePago } = require('../utils/vezza')
 // Cuenta del negocio con VEZZA (quien hizo y mantiene este sistema), leída del admin de VEZZA con el token de este sistema.
 // El token nunca sale del servidor: el navegador solo habla con /vezza.
 // Es solo informativo y el sistema NO cobra nada: el pago (Mercado Pago, transferencia o débito) se hace en el portal de VEZZA, a
@@ -8,6 +9,8 @@ const CACHE_MS = 5 * 60_000        // la cuenta cambia poco: se pide a VEZZA com
 const ACTUALIZAR_MIN_MS = 30_000   // el botón "Actualizar" no puede pedir más seguido que esto
 const TIMEOUT_MS = 8_000
 const ACCESO_TIMEOUT_MS = 5_000    // el dueño espera en una pestaña en blanco: no más que esto
+const ESPERA_ALERTA_MS = 2_500     // lo máximo que el inicio espera a VEZZA para armar la alerta
+const FRESCURA_ALERTA_MS = 6 * 3_600_000 // una cuenta vieja (VEZZA caído) más que esto ya no sirve para avisar días de vencimiento
 
 /** Un fallo con un mensaje que se le puede mostrar tal cual al dueño. */
 class ErrorVezza extends Error {
@@ -110,4 +113,26 @@ async function urlDelPortal() {
   return `${url}/clientes`
 }
 
-module.exports = { ErrorVezza, configurado, pedirAVezza, obtenerCuenta, urlDelPortal, _configurarParaTests }
+/**
+ * La alerta de vencimiento para el inicio del dueño, o null si no hay nada que avisar (o no se pudo saber). Nunca lanza y nunca
+ * demora el inicio más de `esperaMs`: si VEZZA tarda, el inicio sigue sin la alerta y la próxima visita ya la tiene (la consulta
+ * continúa y queda en la caché). Se pide con `actualizar` (a VEZZA como mucho cada 30 segundos) para que, después de pagar, la
+ * alerta se vaya enseguida. Los días del vencimiento vienen contados por VEZZA al pedirlos: no se usa una cuenta de hace horas.
+ */
+async function alertaDePagoVezza({ esperaMs = ESPERA_ALERTA_MS } = {}) {
+  if (!configurado()) return null
+  let temporizador
+  try {
+    const limite = new Promise((_, rechazar) => { temporizador = setTimeout(() => rechazar(new Error('VEZZA tardó más de lo esperado')), esperaMs) })
+    const cuenta = await Promise.race([obtenerCuenta({ actualizar: true }), limite])
+    if (cuenta.desactualizado && Date.now() - Date.parse(cuenta.actualizado_en) > FRESCURA_ALERTA_MS) return null
+    return alertaDePago(cuenta)
+  } catch (e) {
+    console.warn('[vezza] no se pudo armar la alerta de vencimiento:', e.message)
+    return null
+  } finally {
+    clearTimeout(temporizador)
+  }
+}
+
+module.exports = { ErrorVezza, configurado, pedirAVezza, obtenerCuenta, urlDelPortal, alertaDePagoVezza, _configurarParaTests }

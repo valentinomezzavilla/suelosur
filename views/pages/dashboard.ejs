@@ -9,6 +9,9 @@
   <p class="text-muted mb-0">Bienvenido, <%= user.nombre %>. Resumen de <%= periodoLabel %>.</p>
 </div>
 
+<%# Aviso de vencimiento del pago a VEZZA, con el botón para pagar (solo aparece si vence en 3 días o menos). %>
+<%- include('../partials/alerta-vezza', { alertaVezza: locals.alertaVezza || null, formatoVezza: locals.formatoVezza }) %>
+
 <!-- KPIs principales -->
 <div class="row g-3 mb-3">
   <div class="col-md-3">
