@@ -1,7 +1,7 @@
 'use strict'
 const Vezza = require('../services/vezza.service')
 const Comprobantes = require('../models/vezzaComprobantes.model')
-const { montoVezza, diasVezza } = require('../utils/vezza')
+const { montoVezza, diaLargoVezza, diasVezza } = require('../utils/vezza')
 const { fmtFecha, fmtFechaHora, ZONA_HORARIA } = require('../utils/fecha')
 
 // "Acceder a VEZZA": la cuenta del negocio con VEZZA, el botón para pagar en su portal y sus comprobantes de pago.
@@ -20,7 +20,7 @@ function instante(iso) {
   for (const { type, value } of PARTES_LOCALES.formatToParts(fecha)) p[type] = value
   return fmtFechaHora(`${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`)
 }
-const formato = { monto: montoVezza, dia: (d) => fmtFecha(d) || '—', dias: diasVezza, instante, fechaHora: fmtFechaHora }
+const formato = { monto: montoVezza, dia: (d) => fmtFecha(d) || '—', diaLargo: diaLargoVezza, dias: diasVezza, instante, fechaHora: fmtFechaHora }
 
 // La lista de comprobantes sale de la base: si falla, la cuenta se sigue viendo (el módulo es solo informativo).
 const comprobantesONulo = () => Comprobantes.listar().catch((e) => {

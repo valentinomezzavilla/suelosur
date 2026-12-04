@@ -72,6 +72,15 @@ function montoVezza(monto, moneda = 'ARS') {
   }
 }
 
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+/** "2026-12-05" → "5 de diciembre de 2026" (como en el comprobante de VEZZA). Vacío si no es un día válido. */
+function diaLargoVezza(dia) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof dia === 'string' ? dia : '')
+  const mes = m ? MESES[Number(m[2]) - 1] : undefined
+  return m && mes ? `${Number(m[3])} de ${mes} de ${m[1]}` : ''
+}
+
 /** "faltan 3 días" / "vence hoy" / "venció hace 2 días". */
 function diasVezza(dias) {
   if (dias === null || dias === undefined) return ''
@@ -81,4 +90,4 @@ function diasVezza(dias) {
   return dias < 0 ? `venció hace ${n} ${unidad}` : `faltan ${n} ${unidad}`
 }
 
-module.exports = { NUMERO_COMPROBANTE, LEYENDA_COMPROBANTE, leerComprobante, resumirComprobante, detallarComprobante, montoVezza, diasVezza }
+module.exports = { NUMERO_COMPROBANTE, LEYENDA_COMPROBANTE, leerComprobante, resumirComprobante, detallarComprobante, montoVezza, diaLargoVezza, diasVezza }

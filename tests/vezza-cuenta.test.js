@@ -4,7 +4,7 @@
 const { describe, it, beforeEach, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const Vezza = require('../src/services/vezza.service')
-const { leerComprobante, resumirComprobante, detallarComprobante, montoVezza, diasVezza } = require('../src/utils/vezza')
+const { leerComprobante, resumirComprobante, detallarComprobante, montoVezza, diaLargoVezza, diasVezza } = require('../src/utils/vezza')
 
 const LINK = `https://vezza.test/clientes/entrar?t=${'a'.repeat(64)}`
 const CUENTA = { cliente: { nombre: 'Suelosur S.A.S.' }, suscripciones: [], pagos: [], pendientes: [], portal_url: 'https://vezza.test/clientes' }
@@ -195,6 +195,15 @@ describe('formatos', () => {
     assert.equal(montoVezza('', 'ARS'), '—')
     assert.equal(montoVezza(null, 'ARS'), '—')
     assert.match(montoVezza('10', 'NOPE'), /NOPE/)
+  })
+
+  it('diaLargoVezza escribe el día como en el comprobante de VEZZA', () => {
+    assert.equal(diaLargoVezza('2026-12-05'), '5 de diciembre de 2026')
+    assert.equal(diaLargoVezza('2026-01-31'), '31 de enero de 2026')
+    assert.equal(diaLargoVezza('2026-03-09 10:00:00'), '9 de marzo de 2026') // acepta una hora detrás
+    assert.equal(diaLargoVezza('2026-13-05'), '') // mes que no existe
+    assert.equal(diaLargoVezza(null), '')
+    assert.equal(diaLargoVezza('basura'), '')
   })
 
   it('días hasta el vencimiento', () => {

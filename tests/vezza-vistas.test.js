@@ -200,9 +200,34 @@ describe('GET /vezza/comprobantes/:numero', () => {
     assert.doesNotMatch(html, /appSidebar/)
   })
 
+  it('lleva el logo de VEZZA, el monto en grande y el aviso de que no es una factura', async () => {
+    const { html } = await imprimible()
+    assert.match(html, /aria-label="VEZZA"/) // el logo, en SVG
+    assert.match(html, /Pago recibido/)
+    assert.doesNotMatch(html, /Pago anulado/)
+    assert.match(html, /3 de diciembre de 2026/)
+    assert.match(html, /Emitido el 03\/12\/2026/)
+    assert.match(html, /Total pagado/)
+    assert.match(html, /Este comprobante acredita el pago registrado en VEZZA\./)
+    assert.match(html, /No es una factura ni tiene validez fiscal\./)
+    assert.doesNotMatch(html, /class="cv-sello"/) // el sello es solo para los anulados
+  })
+
+  it('si faltan datos opcionales, no deja filas vacías', async () => {
+    const { html } = await imprimible({ cliente: null, medio: null, periodo: null, emisor: { nombre: 'VEZZA', cuit: null, contacto: null } })
+    assert.doesNotMatch(html, /Período cubierto/)
+    assert.doesNotMatch(html, /Medio de pago/)
+    assert.doesNotMatch(html, /Cliente<\/dt>/)
+    assert.match(html, /Concepto/)
+    assert.match(html, /Fecha de pago/)
+  })
+
   it('uno anulado sale con la marca ANULADO y su motivo', async () => {
     const { html } = await imprimible({ anulado: true, anulado_en: '2026-12-04 09:00:00', motivo_anulacion: 'Se borró el pago' })
     assert.match(html, /ANULADO el 04\/12\/2026 · Se borró el pago/)
+    assert.match(html, /Pago anulado/)
+    assert.doesNotMatch(html, /Pago recibido/)
+    assert.match(html, /class="cv-sello"/) // el sello ANULADO en diagonal
   })
 
   it('un número que no existe da 404', async () => {

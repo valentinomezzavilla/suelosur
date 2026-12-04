@@ -1,16 +1,20 @@
 <%#
-  Comprobante de pago de VEZZA, en A4, sin menú (se renderiza con layout: false). Es la copia de lo que VEZZA fijó al emitirlo: no
-  se recalcula nada acá. Colores fijos (papel blanco, tinta negra) y estilos propios: se imprime igual con o sin conexión a los CDN.
+  Comprobante de pago de VEZZA, en A4, sin menú (se renderiza con layout: false). Mismo diseño que el PDF que VEZZA le da al cliente en
+  su portal: franja índigo, marca, el monto en grande, el detalle y el aviso de que no es una factura. Es la copia de lo que VEZZA fijó
+  al emitirlo: no se recalcula nada acá. Colores fijos (papel blanco) y estilos propios, logo en SVG: se imprime igual con o sin
+  conexión a los CDN.
 %>
 <%
   const c = comprobante
-  const fila = (etiqueta, valor) => valor ? { etiqueta, valor } : null
   const filas = [
-    fila('Cliente', c.cliente),
-    fila('Concepto', c.concepto),
-    fila('Período', c.periodo ? formato.dia(c.periodo.desde) + ' al ' + formato.dia(c.periodo.hasta) : ''),
-    fila('Medio de pago', c.medio),
-  ].filter(Boolean)
+    ['Cliente', c.cliente],
+    ['Concepto', c.concepto],
+    ['Período cubierto', c.periodo ? formato.dia(c.periodo.desde) + ' al ' + formato.dia(c.periodo.hasta) : ''],
+    ['Medio de pago', c.medio],
+    ['Fecha de pago', c.fecha ? formato.dia(c.fecha) : ''],
+  ].filter(([, valor]) => valor)
+  const contacto = [c.emisor.cuit ? `CUIT ${c.emisor.cuit}` : '', c.emisor.contacto || ''].filter(Boolean).join(' · ')
+  const fechaLarga = formato.diaLargo(c.fecha)
 %>
 <!DOCTYPE html>
 <html lang="es-AR">
@@ -26,21 +30,59 @@
     .barra { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; max-width: 210mm; margin: 0 auto; padding: 16px; }
     .barra a, .barra button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid #bbb; background: #fff; color: #222; text-decoration: none; cursor: pointer; }
     .barra button { background: #f26b21; border-color: #f26b21; color: #fff; font-weight: 600; }
-    .hoja { width: 210mm; max-width: 100%; min-height: 297mm; margin: 0 auto 24px; padding: 16mm 15mm; background: #fff; font-size: 12pt; box-shadow: 0 1px 8px rgba(0,0,0,.2); }
-    .encabezado { display: flex; justify-content: space-between; gap: 8mm; flex-wrap: wrap; border-bottom: 1px solid #999; padding-bottom: 5mm; }
-    .emisor { font-size: 20pt; font-weight: 800; }
-    .suave { color: #555; }
-    .numero { font-size: 14pt; font-weight: 800; }
-    .anulado { margin: 5mm 0 0; padding: 3mm; border: 2px solid #000; font-weight: 800; }
-    .datos { margin: 5mm 0; }
-    .dato { display: grid; grid-template-columns: 40mm 1fr; gap: 4mm; padding: 2mm 0; }
-    .total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #999; padding-top: 4mm; font-size: 14pt; }
-    .total strong { font-size: 18pt; }
-    .leyenda { margin-top: 8mm; text-align: center; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+    body { padding-bottom: 24px; }
+    .cv { --tinta: #15131C; --suave: #5E5A6B; --linea: #E1DDD2; --papel: #F5F3EE; --acento: #3D2FE0; --acento-suave: #E9E6FC;
+      --ok: #1F7A4D; --peligro: #B42318; --peligro-suave: #FBE4E1; --sello: #EFC9C5;
+      position: relative; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; width: 210mm; max-width: 100%; min-height: 297mm;
+      margin: 0 auto; background: #fff; color: var(--tinta); font: 400 10.5pt/1.4 Manrope, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      box-shadow: 0 1px 8px rgba(0, 0, 0, .2); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .cv *, .cv *::before { box-sizing: border-box; }
+    .cv :where(p, h2, dl, dd) { margin: 0; }
+    .cv-franja { flex: none; height: 3mm; background: var(--acento); }
+    .cv-sello { position: absolute; z-index: 0; left: 50%; top: 58%; transform: translate(-50%, -50%) rotate(-30deg); font-size: clamp(36px, 20vw, 80pt);
+      font-weight: 800; letter-spacing: .06em; color: var(--sello); white-space: nowrap; pointer-events: none; user-select: none; }
+    .cv-cuerpo { position: relative; z-index: 1; flex: 1; padding: 13mm 15mm 8mm; }
+    .cv-cab { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6mm; padding-bottom: 6mm; border-bottom: .25mm solid var(--linea); }
+    .cv-logo { display: block; width: 52mm; max-width: 100%; height: auto; }
+    .cv-contacto { margin-top: 2.5mm; font-size: 9pt; color: var(--suave); }
+    .cv-doc { text-align: right; }
+    .cv-etiqueta { font-size: 8pt; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--suave); }
+    .cv-numero { margin-top: 1.5mm; font-size: 17pt; font-weight: 800; }
+    .cv-emitido { margin-top: 1mm; font-size: 9pt; color: var(--suave); }
+    .cv-anulado { margin-top: 6mm; padding: 3.5mm 5mm; border-radius: 3mm; background: var(--peligro-suave); color: var(--peligro); font-size: 9.5pt; font-weight: 700; }
+    .cv-monto { margin-top: 8mm; padding: 8mm 8mm 7mm; border-radius: 5mm; background: var(--papel); }
+    .cv-estado { display: flex; align-items: center; gap: 3mm; font-size: 8.5pt; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--ok); }
+    .cv-estado svg { display: block; flex: none; width: 9mm; height: 9mm; }
+    .cv-monto--anulado .cv-estado { color: var(--peligro); }
+    .cv-importe { margin-top: 5mm; font-size: 34pt; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+    .cv-fecha-larga { margin-top: 2mm; font-size: 11pt; color: var(--suave); }
+    .cv-titulo { margin-top: 10mm; font-size: 8pt; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--suave); }
+    .cv-fila { display: grid; grid-template-columns: 40mm 1fr; gap: 4mm; padding: 3.2mm 0; border-top: .2mm solid var(--linea); }
+    .cv-fila:first-child { margin-top: 2mm; }
+    .cv-fila dt { font-size: 10pt; color: var(--suave); }
+    .cv-fila dd { font-size: 11.5pt; font-weight: 700; overflow-wrap: anywhere; }
+    .cv-total { display: flex; align-items: baseline; justify-content: space-between; gap: 4mm; padding-top: 4.5mm; border-top: .4mm solid var(--tinta); font-weight: 800; }
+    .cv-total span { font-size: 12pt; }
+    .cv-total strong { font-size: 19pt; letter-spacing: -.01em; }
+    .cv-aviso { position: relative; margin-top: 8mm; padding: 4mm 5mm 4mm 7mm; border-radius: 3mm; background: var(--acento-suave); font-size: 9.5pt; }
+    .cv-aviso::before { content: ""; position: absolute; left: 3mm; top: 3.5mm; bottom: 3.5mm; width: 1mm; border-radius: .5mm; background: var(--acento); }
+    .cv-aviso strong { display: block; }
+    .cv-aviso span { color: var(--suave); }
+    .cv-pie { position: relative; z-index: 1; flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.5mm 4mm; margin: 0 15mm; padding: 5mm 0 8mm;
+      border-top: .25mm solid var(--linea); font-size: 8.5pt; color: var(--suave); }
+    .cv-leyenda { flex-basis: 100%; font-size: 7.5pt; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--tinta); }
+    @media (max-width: 640px) {
+      .cv-cuerpo { padding: 8mm 6mm 6mm; }
+      .cv-pie { margin: 0 6mm; }
+      .cv-doc { text-align: left; }
+      .cv-monto { padding: 6mm; }
+      .cv-importe { font-size: 26pt; }
+      .cv-fila { grid-template-columns: 1fr; gap: 1mm; }
+    }
+    @media print { .cv { height: 296mm; min-height: 0; margin: 0; box-shadow: none; } }
     @media print {
-      body { background: #fff; }
+      body { background: #fff; padding: 0; }
       .barra { display: none; }
-      .hoja { margin: 0; box-shadow: none; }
     }
   </style>
 </head>
@@ -50,33 +92,75 @@
     <button type="button" onclick="window.print()">Imprimir o guardar como PDF</button>
   </div>
 
-  <article class="hoja">
-    <header class="encabezado">
-      <div>
-        <div class="emisor"><%= c.emisor.nombre %></div>
-        <% if (c.emisor.cuit) { %><div class="suave">CUIT <%= c.emisor.cuit %></div><% } %>
-        <% if (c.emisor.contacto) { %><div class="suave"><%= c.emisor.contacto %></div><% } %>
-      </div>
-      <div style="text-align:right">
-        <div>Comprobante de pago</div>
-        <div class="numero">N° <%= c.numero %></div>
-        <div class="suave"><%= formato.dia(c.fecha) %></div>
-      </div>
-    </header>
-
-    <% if (c.anulado) { %>
-      <p class="anulado">ANULADO<%= c.anulado_en ? ' el ' + formato.dia(c.anulado_en) : '' %><%= c.motivo_anulacion ? ' · ' + c.motivo_anulacion : '' %></p>
-    <% } %>
-
-    <section class="datos">
-      <% filas.forEach(f => { %>
-        <div class="dato"><span class="suave"><%= f.etiqueta %></span><strong><%= f.valor %></strong></div>
-      <% }) %>
-    </section>
-
-    <div class="total"><span>Total pagado</span><strong><%= formato.monto(c.monto, c.moneda) %></strong></div>
-
-    <p class="leyenda"><%= c.leyenda %></p>
+  <article class="hoja cv">
+    <div class="cv-franja"></div>
+    <% if (c.anulado) { %><div class="cv-sello" aria-hidden="true">ANULADO</div><% } %>
+  
+    <div class="cv-cuerpo">
+      <header class="cv-cab">
+        <div>
+          <%# El logo de VEZZA: isotipo </> y la palabra, con las dos Z en índigo. %>
+          <svg class="cv-logo" viewBox="0 0 1024 264" role="img" aria-label="VEZZA">
+            <title>VEZZA</title>
+            <g fill="none" stroke="#15131C" stroke-width="21">
+              <polyline points="97,12 23,132 97,252"/>
+              <polyline points="223,12 297,132 223,252"/>
+              <line x1="159.5" y1="72" x2="159.5" y2="193.5" stroke="#3D2FE0" stroke-width="17" transform="rotate(21.8 159.5 132.75)"/>
+            </g>
+            <g transform="translate(412 66) scale(1.4667)">
+              <polygon fill="#15131C" points="0,0 24,0 43,72 48,72 65,0 88,0 64,90 26,90"/>
+              <polygon fill="#15131C" points="99,0 156,0 156,18 121,18 121,35 154,35 154,53 121,53 121,72 157,72 157,90 99,90"/>
+              <polygon fill="#3D2FE0" points="167,0 238,0 238,16 194,72 238,72 238,90 165,90 165,74 208,18 167,18"/>
+              <polygon fill="#3D2FE0" points="246,0 317,0 317,16 273,72 317,72 317,90 244,90 244,74 287,18 246,18"/>
+              <path fill="#15131C" fill-rule="evenodd" d="M320 90 349 0h37l31 90h-25l-6-20h-37l-6 20Zm35-39h25l-10-33h-5Z"/>
+            </g>
+          </svg>
+          <% if (contacto) { %><p class="cv-contacto"><%= contacto %></p><% } %>
+        </div>
+        <div class="cv-doc">
+          <p class="cv-etiqueta">Comprobante de pago</p>
+          <p class="cv-numero">N° <%= c.numero %></p>
+          <p class="cv-emitido">Emitido el <%= formato.dia(c.fecha) %></p>
+        </div>
+      </header>
+  
+      <% if (c.anulado) { %>
+        <p class="cv-anulado">ANULADO<%= c.anulado_en ? ' el ' + formato.dia(c.anulado_en) : '' %><%= c.motivo_anulacion ? ' · ' + c.motivo_anulacion : '' %></p>
+      <% } %>
+  
+      <section class="cv-monto <%= c.anulado ? 'cv-monto--anulado' : '' %>">
+        <p class="cv-estado">
+          <% if (c.anulado) { %>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#FBE4E1"/><path d="M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6" fill="none" stroke="#B42318" stroke-width="2.2" stroke-linecap="round"/></svg>
+            Pago anulado
+          <% } else { %>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#E3F3EA"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#1F7A4D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Pago recibido
+          <% } %>
+        </p>
+        <p class="cv-importe"><%= formato.monto(c.monto, c.moneda) %></p>
+        <% if (fechaLarga) { %><p class="cv-fecha-larga"><%= fechaLarga %></p><% } %>
+      </section>
+  
+      <h2 class="cv-titulo">Detalle</h2>
+      <dl>
+        <% filas.forEach(([etiqueta, valor]) => { %>
+          <div class="cv-fila"><dt><%= etiqueta %></dt><dd><%= valor %></dd></div>
+        <% }) %>
+      </dl>
+      <div class="cv-total"><span>Total pagado</span><strong><%= formato.monto(c.monto, c.moneda) %></strong></div>
+  
+      <aside class="cv-aviso">
+        <strong>Este comprobante acredita el pago registrado en <%= c.emisor.nombre %>.</strong>
+        <span>No es una factura ni tiene validez fiscal.</span>
+      </aside>
+    </div>
+  
+    <footer class="cv-pie">
+      <p class="cv-leyenda"><%= c.leyenda %></p>
+      <span><%= c.emisor.nombre %><%= contacto ? ' · ' + contacto : '' %></span>
+      <span>N° <%= c.numero %></span>
+    </footer>
   </article>
 </body>
 </html>
