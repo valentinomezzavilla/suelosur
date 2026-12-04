@@ -40,6 +40,8 @@ initDB()
 
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`✅ Suelosur corriendo en puerto ${PORT}`)
+      // "Acceder a VEZZA": copia de los comprobantes de pago (solo si VEZZA_URL y VEZZA_TOKEN están cargadas)
+      require('./src/models/vezzaComprobantes.model').iniciarCopiaPeriodica()
     })
     // Limpieza del rastreo GPS: conserva la última semana. Corre al arrancar
     // (cubre los reinicios de Render) y luego cada 24 h mientras la app viva.

@@ -18,3 +18,8 @@ services:
         sync: false
       - key: SUPABASE_BUCKET
         value: remitos
+      # Conexión con VEZZA ("Acceder a VEZZA"): las da VEZZA desde su admin (ficha del cliente → Sistemas)
+      - key: VEZZA_URL
+        sync: false
+      - key: VEZZA_TOKEN
+        sync: false

@@ -1,0 +1,170 @@
+<%
+  // Estado de cobro de cada suscripción activa (al día / por vencer / vencido) y de las que no están activas.
+  const COBRO = { al_dia: ['badge-activo', 'Al día'], por_vencer: ['badge-pendiente', 'Por vencer'], vencido: ['badge-alerta', 'Vencido'], sin_fecha: ['text-bg-secondary', 'Sin fecha de pago'] }
+  const ESTADO = { pausada: ['text-bg-secondary', 'Pausada'], cancelada: ['text-bg-secondary', 'Dada de baja'] }
+  const FRECUENCIA = { mensual: 'por mes', anual: 'por año' }
+%>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h4 class="fw-bold mb-0 text-dark-title"><%- icon('creditCard', { size: 18 }) %> Acceder a VEZZA</h4>
+    <small class="text-muted"><%= cuenta ? 'Tu cuenta con VEZZA · ' + cuenta.cliente.nombre : 'Tu cuenta con VEZZA' %></small>
+  </div>
+  <a href="/vezza?actualizar=1" class="btn btn-sm btn-outline-secondary"><%- icon('refresh', { size: 15 }) %> Actualizar</a>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert-danger" role="alert"><%= error %></div>
+<% } else { %>
+
+  <% if (cuenta.desactualizado) { %>
+    <div class="alert alert-warning d-flex align-items-start gap-2" role="status">
+      <%- icon('alert', { size: 18 }) %>
+      <span>No pudimos actualizar con VEZZA. Te mostramos lo último que vimos, del <%= formato.instante(cuenta.actualizado_en) %>.</span>
+    </div>
+  <% } %>
+
+  <% if (!cuenta.suscripciones.length) { %>
+    <div class="card shadow-sm mb-4"><div class="card-body p-0"><%- include('../../partials/empty_state', { icono: '💳', mensaje: 'Todavía no tenés un plan de mantenimiento con VEZZA.' }) %></div></div>
+  <% } else { %>
+    <div class="row g-3 mb-4">
+      <% cuenta.suscripciones.forEach(s => {
+           const [clase, texto] = s.estado === 'activa' ? (COBRO[s.cobro_estado] || COBRO.sin_fecha) : (ESTADO[s.estado] || ESTADO.cancelada)
+           const forma = s.modalidad === 'debito' ? (s.debito_activo ? 'Débito automático' : 'Débito automático (pendiente de autorizar)') : 'Transferencia'
+           const claseVence = s.cobro_estado === 'vencido' ? 'text-danger fw-semibold' : (s.cobro_estado === 'por_vencer' ? 'text-warning-emphasis fw-semibold' : '') %>
+        <div class="col-md-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                <div class="min-w-0">
+                  <h5 class="fw-bold mb-1"><%= s.plan %></h5>
+                  <% if (s.descripcion) { %><div class="text-muted small"><%= s.descripcion %></div><% } %>
+                </div>
+                <span class="badge rounded-pill <%= clase %>"><%= texto %></span>
+              </div>
+              <dl class="row mb-0 small">
+                <dt class="col-6 text-muted fw-normal">Monto</dt>
+                <dd class="col-6 text-end fw-semibold mb-2"><%= formato.monto(s.monto, s.moneda) %> <%= FRECUENCIA[s.frecuencia] || '' %></dd>
+                <% if (s.estado === 'activa') { %>
+                  <dt class="col-6 text-muted fw-normal">Próximo vencimiento</dt>
+                  <dd class="col-6 text-end mb-2 <%= claseVence %>"><%= s.pago_hasta ? formato.dia(s.pago_hasta) + (s.cobro_dias !== null && s.cobro_dias !== undefined ? ' · ' + formato.dias(s.cobro_dias) : '') : 'Sin fecha' %></dd>
+                <% } %>
+                <% if (s.dia_vencimiento) { %>
+                  <dt class="col-6 text-muted fw-normal">Vence</dt>
+                  <dd class="col-6 text-end mb-2">El <%= s.dia_vencimiento %> de cada mes</dd>
+                <% } %>
+                <dt class="col-6 text-muted fw-normal">Forma de pago</dt>
+                <dd class="col-6 text-end mb-2"><%= forma %></dd>
+                <% if (s.fecha_inicio) { %>
+                  <dt class="col-6 text-muted fw-normal">Desde</dt>
+                  <dd class="col-6 text-end mb-0"><%= formato.dia(s.fecha_inicio) %></dd>
+                <% } %>
+              </dl>
+              <%# El sistema no cobra nada: el pago (Mercado Pago, transferencia o débito) se hace en el portal de VEZZA, y el dueño entra sin escribir otra contraseña. %>
+              <% if (/^https?:\/\//.test(cuenta.portal_url || '') && s.estado === 'activa' && !s.debito_activo) { %>
+                <form method="post" action="/vezza/acceder" target="_blank" rel="noopener" class="mt-3">
+                  <button type="submit" class="btn btn-naranja w-100">Pagar en el portal de VEZZA <%- icon('arrowRight', { size: 15 }) %></button>
+                </form>
+              <% } %>
+            </div>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <% if (cuenta.pendientes.length) { %>
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Pendiente de pago</div>
+      <div class="card-body p-0 table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Concepto</th><th>Vence</th><th class="text-end">Monto</th></tr></thead>
+          <tbody>
+            <% cuenta.pendientes.forEach(p => { %>
+              <tr>
+                <td><%= p.concepto || 'Sin concepto' %></td>
+                <td class="text-nowrap text-muted"><%= formato.dia(p.vencimiento) %></td>
+                <td class="text-end fw-semibold"><%= formato.monto(p.monto, p.moneda) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% } %>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold">Últimos pagos</div>
+    <div class="card-body p-0 table-responsive">
+      <% if (!cuenta.pagos.length) { %>
+        <p class="text-muted small p-3 mb-0">Todavía no hay pagos registrados.</p>
+      <% } else { %>
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Fecha</th><th>Concepto</th><th class="d-none d-sm-table-cell">Medio</th><th class="text-end">Monto</th></tr></thead>
+          <tbody>
+            <% cuenta.pagos.forEach(p => { %>
+              <tr>
+                <td class="text-nowrap text-muted"><%= formato.dia(p.fecha) %></td>
+                <td>
+                  <%= p.concepto || 'Pago' %>
+                  <% if (p.metodo) { %><div class="d-sm-none small text-muted"><%= p.metodo %></div><% } %>
+                </td>
+                <td class="d-none d-sm-table-cell"><%= p.metodo || '' %></td>
+                <td class="text-end fw-semibold"><%= formato.monto(p.monto, p.moneda) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+    </div>
+  </div>
+<% } %>
+
+<%# Los comprobantes salen de la base de este sistema: se ven aunque VEZZA no responda. %>
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white fw-semibold"><%- icon('fileText', { size: 16 }) %> Comprobantes de pago</div>
+  <div class="card-body pb-2">
+    <p class="text-muted small mb-0">Cada pago que le hacés a VEZZA tiene su comprobante (no válido como factura). Quedan guardados en este sistema: abrí uno para imprimirlo o guardarlo como PDF.</p>
+    <% if (comprobantes && comprobantes.desactualizado) { %>
+      <p class="text-warning-emphasis small mt-2 mb-0" role="status"><%- icon('alert', { size: 14 }) %> No pudimos traer los nuevos de VEZZA: te mostramos los que ya estaban guardados.</p>
+    <% } %>
+  </div>
+  <% if (comprobantes === null) { %>
+    <p class="text-muted small px-3 pb-3 mb-0">No pudimos leer los comprobantes guardados. Probá de nuevo en unos minutos.</p>
+  <% } else if (!comprobantes.comprobantes.length) { %>
+    <p class="text-muted small px-3 pb-3 mb-0">Todavía no hay comprobantes.</p>
+  <% } else { %>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Número</th><th class="d-none d-xl-table-cell">Fecha</th><th class="d-none d-xl-table-cell">Concepto</th><th class="text-end">Monto</th><th class="d-none d-xl-table-cell"></th></tr></thead>
+        <tbody>
+          <% comprobantes.comprobantes.forEach(c => { %>
+            <tr>
+              <td class="text-nowrap">
+                <a href="/vezza/comprobantes/<%= c.numero %>" target="_blank" rel="noopener" class="fw-semibold text-decoration-none">N° <%= c.numero %></a>
+                <% if (c.anulado) { %><span class="badge badge-alerta rounded-pill ms-1">Anulado</span><% } %>
+                <%# En pantallas chicas la fecha y el concepto van debajo del número (la tabla no entra). %>
+                <div class="d-xl-none small text-muted text-wrap"><%= formato.dia(c.fecha) %><% if (c.concepto) { %> · <%= c.concepto %><% } %></div>
+              </td>
+              <td class="d-none d-xl-table-cell text-nowrap text-muted"><%= formato.dia(c.fecha) %></td>
+              <td class="d-none d-xl-table-cell"><%= c.concepto %></td>
+              <td class="text-end fw-semibold"><%= formato.monto(c.monto, c.moneda) %></td>
+              <td class="d-none d-xl-table-cell text-end text-nowrap">
+                <a href="/vezza/comprobantes/<%= c.numero %>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" aria-label="Imprimir el comprobante <%= c.numero %>"><%- icon('printer', { size: 14 }) %> Imprimir</a>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% if (comprobantes.copiado_en) { %>
+      <p class="text-muted small px-3 py-2 mb-0">Copiados de VEZZA el <%= formato.fechaHora(comprobantes.copiado_en) %></p>
+    <% } %>
+  <% } %>
+</div>
+
+<% if (!error) { %>
+  <p class="text-center text-muted small">
+    <% if (cuenta.actualizado_en) { %>Actualizado el <%= formato.instante(cuenta.actualizado_en) %> · <% } %>¿Dudas con tu cuenta? Escribile a VEZZA.
+  </p>
+<% } %>

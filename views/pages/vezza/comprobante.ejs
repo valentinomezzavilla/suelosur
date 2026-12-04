@@ -1,0 +1,82 @@
+<%#
+  Comprobante de pago de VEZZA, en A4, sin menú (se renderiza con layout: false). Es la copia de lo que VEZZA fijó al emitirlo: no
+  se recalcula nada acá. Colores fijos (papel blanco, tinta negra) y estilos propios: se imprime igual con o sin conexión a los CDN.
+%>
+<%
+  const c = comprobante
+  const fila = (etiqueta, valor) => valor ? { etiqueta, valor } : null
+  const filas = [
+    fila('Cliente', c.cliente),
+    fila('Concepto', c.concepto),
+    fila('Período', c.periodo ? formato.dia(c.periodo.desde) + ' al ' + formato.dia(c.periodo.hasta) : ''),
+    fila('Medio de pago', c.medio),
+  ].filter(Boolean)
+%>
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title><%= titulo %> · Suelosur</title>
+  <style>
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f1f1f1; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #000; }
+    .barra { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; max-width: 210mm; margin: 0 auto; padding: 16px; }
+    .barra a, .barra button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid #bbb; background: #fff; color: #222; text-decoration: none; cursor: pointer; }
+    .barra button { background: #f26b21; border-color: #f26b21; color: #fff; font-weight: 600; }
+    .hoja { width: 210mm; max-width: 100%; min-height: 297mm; margin: 0 auto 24px; padding: 16mm 15mm; background: #fff; font-size: 12pt; box-shadow: 0 1px 8px rgba(0,0,0,.2); }
+    .encabezado { display: flex; justify-content: space-between; gap: 8mm; flex-wrap: wrap; border-bottom: 1px solid #999; padding-bottom: 5mm; }
+    .emisor { font-size: 20pt; font-weight: 800; }
+    .suave { color: #555; }
+    .numero { font-size: 14pt; font-weight: 800; }
+    .anulado { margin: 5mm 0 0; padding: 3mm; border: 2px solid #000; font-weight: 800; }
+    .datos { margin: 5mm 0; }
+    .dato { display: grid; grid-template-columns: 40mm 1fr; gap: 4mm; padding: 2mm 0; }
+    .total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #999; padding-top: 4mm; font-size: 14pt; }
+    .total strong { font-size: 18pt; }
+    .leyenda { margin-top: 8mm; text-align: center; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+    @media print {
+      body { background: #fff; }
+      .barra { display: none; }
+      .hoja { margin: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="barra">
+    <a href="/vezza">← Volver</a>
+    <button type="button" onclick="window.print()">Imprimir o guardar como PDF</button>
+  </div>
+
+  <article class="hoja">
+    <header class="encabezado">
+      <div>
+        <div class="emisor"><%= c.emisor.nombre %></div>
+        <% if (c.emisor.cuit) { %><div class="suave">CUIT <%= c.emisor.cuit %></div><% } %>
+        <% if (c.emisor.contacto) { %><div class="suave"><%= c.emisor.contacto %></div><% } %>
+      </div>
+      <div style="text-align:right">
+        <div>Comprobante de pago</div>
+        <div class="numero">N° <%= c.numero %></div>
+        <div class="suave"><%= formato.dia(c.fecha) %></div>
+      </div>
+    </header>
+
+    <% if (c.anulado) { %>
+      <p class="anulado">ANULADO<%= c.anulado_en ? ' el ' + formato.dia(c.anulado_en) : '' %><%= c.motivo_anulacion ? ' · ' + c.motivo_anulacion : '' %></p>
+    <% } %>
+
+    <section class="datos">
+      <% filas.forEach(f => { %>
+        <div class="dato"><span class="suave"><%= f.etiqueta %></span><strong><%= f.valor %></strong></div>
+      <% }) %>
+    </section>
+
+    <div class="total"><span>Total pagado</span><strong><%= formato.monto(c.monto, c.moneda) %></strong></div>
+
+    <p class="leyenda"><%= c.leyenda %></p>
+  </article>
+</body>
+</html>

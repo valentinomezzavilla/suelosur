@@ -1689,6 +1689,9 @@ async function initDB() {
   // Descuentos a clientes (Liquidaciones / Cuenta corriente) y cuánto le tocó a cada operación
   await migrarDescuentos()
 
+  // "Acceder a VEZZA": copia local de los comprobantes de pago que VEZZA le emite al negocio
+  await migrarVezza()
+
   // Saldo de la cuenta corriente = suma de sus movimientos, mantenido por la base
   const corregidos = await instalarSaldoCalculado()
   if (corregidos.length) {
@@ -1824,6 +1827,36 @@ async function migrarDescuentos(cliente = null) {
     )`)
   await ejecutar(`CREATE INDEX IF NOT EXISTS idx_descuento_operaciones_op ON descuento_operaciones(id_op_encabezado)`)
   await ejecutar(`CREATE INDEX IF NOT EXISTS idx_descuento_operaciones_desc ON descuento_operaciones(id_descuento)`)
+}
+
+// ─────────────────────────────────────────────────────────────────
+// MIGRACIÓN: "Acceder a VEZZA". vezza_comprobantes es la copia de los comprobantes de pago que
+// VEZZA (quien hizo y mantiene el sistema) le emite al negocio: se guarda cada uno por número,
+// tal como llegó (solo puede cambiar a anulado) y se ve aunque VEZZA no responda.
+// vezza_sincronizacion guarda hasta dónde se copió (el cursor del próximo pedido a VEZZA).
+// Aditiva: solo crea dos tablas nuevas. Sin .catch(): si falla, initDB falla y Render no
+// levanta la versión nueva, en vez de arrancar sin las tablas que el código necesita.
+// `cliente` (opcional): conexión con una transacción abierta (el arnés de pruebas).
+// ─────────────────────────────────────────────────────────────────
+async function migrarVezza(cliente = null) {
+  const ejecutar = (sql) => (cliente ? cliente.query(sql) : pool.query(sql))
+  await ejecutar(`
+    CREATE TABLE IF NOT EXISTS vezza_comprobantes (
+      numero           TEXT PRIMARY KEY,
+      emitido_en       TEXT NOT NULL,
+      anulado          BOOLEAN NOT NULL DEFAULT FALSE,
+      anulado_en       TEXT,
+      motivo_anulacion TEXT,
+      actualizado_en   TEXT NOT NULL,
+      datos            JSONB NOT NULL,
+      copiado_en       TEXT NOT NULL DEFAULT ahora_local()
+    )`)
+  await ejecutar(`
+    CREATE TABLE IF NOT EXISTS vezza_sincronizacion (
+      clave          TEXT PRIMARY KEY,
+      valor          TEXT,
+      actualizado_en TEXT NOT NULL DEFAULT ahora_local()
+    )`)
 }
 
 // `cliente` (opcional): una conexión con una transacción ya abierta (el arnés de pruebas);
@@ -2059,4 +2092,4 @@ async function limpiarRastreoViejo(dias = 7) {
   }
 }
 
-module.exports = { pool, query, transaction, initDB, limpiarRastreoViejo, migrarHorasALocal, migrarGruposAlquiler, migrarAsignacionPrecio, migrarDetalleCompras, vincularComprasConStock, migrarImportesADoble, instalarSaldoCalculado, migrarImputacionesPago, migrarDescuentos }
+module.exports = { pool, query, transaction, initDB, limpiarRastreoViejo, migrarHorasALocal, migrarGruposAlquiler, migrarAsignacionPrecio, migrarDetalleCompras, vincularComprasConStock, migrarImportesADoble, instalarSaldoCalculado, migrarImputacionesPago, migrarDescuentos, migrarVezza }
