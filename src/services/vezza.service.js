@@ -11,6 +11,7 @@ const TIMEOUT_MS = 8_000
 const ACCESO_TIMEOUT_MS = 5_000    // el dueño espera en una pestaña en blanco: no más que esto
 const ESPERA_ALERTA_MS = 2_500     // lo máximo que el inicio espera a VEZZA para armar la alerta
 const FRESCURA_ALERTA_MS = 6 * 3_600_000 // una cuenta vieja (VEZZA caído) más que esto ya no sirve para avisar días de vencimiento
+const VIGENCIA_PANEL_MS = 30_000   // la alerta que se mira en cada pantalla se recalcula como mucho cada tanto (también si VEZZA falló)
 
 /** Un fallo con un mensaje que se le puede mostrar tal cual al dueño. */
 class ErrorVezza extends Error {
@@ -22,12 +23,16 @@ class ErrorVezza extends Error {
 }
 
 let cache = null // { datos, en }
+let alertaPanel = null // { alerta, hasta }
+let alertaPanelEnCurso = null
 let pedir = (url, opciones) => fetch(url, opciones)
 
 /** Solo para tests: reemplaza fetch y vacía la caché. */
 function _configurarParaTests({ fetchImpl } = {}) {
   if (fetchImpl) pedir = fetchImpl
   cache = null
+  alertaPanel = null
+  alertaPanelEnCurso = null
 }
 
 function configuracion() {
@@ -135,4 +140,18 @@ async function alertaDePagoVezza({ esperaMs = ESPERA_ALERTA_MS } = {}) {
   }
 }
 
-module.exports = { ErrorVezza, configurado, pedirAVezza, obtenerCuenta, urlDelPortal, alertaDePagoVezza, _configurarParaTests }
+/**
+ * La alerta de vencimiento para las demás pantallas del panel (el aviso del pago vencido se mira en todas, no solo en el inicio).
+ * Como se pide en cada visita, el resultado se guarda `VIGENCIA_PANEL_MS` —también si VEZZA falló o tardó— y las visitas que llegan
+ * mientras se consulta comparten una sola consulta: así un VEZZA caído no demora cada pantalla. Nunca lanza.
+ */
+async function alertaDelPanel() {
+  if (!configurado()) return null
+  if (alertaPanel && alertaPanel.hasta > Date.now()) return alertaPanel.alerta
+  alertaPanelEnCurso ??= alertaDePagoVezza()
+    .then((alerta) => { alertaPanel = { alerta, hasta: Date.now() + VIGENCIA_PANEL_MS }; return alerta })
+    .finally(() => { alertaPanelEnCurso = null })
+  return alertaPanelEnCurso
+}
+
+module.exports = { ErrorVezza, configurado, pedirAVezza, obtenerCuenta, urlDelPortal, alertaDePagoVezza, alertaDelPanel, _configurarParaTests }

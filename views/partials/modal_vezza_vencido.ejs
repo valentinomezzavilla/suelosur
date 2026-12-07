@@ -1,0 +1,37 @@
+<%#
+  Ventana "Pago a VEZZA vencido": se abre sola en todas las pantallas del panel cuando el pago a VEZZA ya venció (solo para el dueño;
+  la carga src/middlewares/alertaVezza.js y la incluye views/layouts/main.ejs). Es el mismo aviso del dashboard: plan, monto,
+  vencimiento y el botón para pagar en el portal de VEZZA (el sistema no cobra nada). Recibe `alertaVezza` y `formatoVezza`
+  ({ monto, dia, dias }). "Ahora no" la cierra solo en esa pantalla: vuelve en la próxima hasta que VEZZA registre el pago
+  (public/js/vezzaVencido.js).
+%>
+<%
+  const a = alertaVezza
+  const vencio = [a.vencimiento ? formatoVezza.dia(a.vencimiento) : '', formatoVezza.dias(a.dias)].filter(Boolean).join(' · ')
+%>
+<div id="modal-vezza-vencido" class="modal-overlay" style="display:flex">
+  <div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="vezzaVencidoTitulo" aria-describedby="vezzaVencidoTexto">
+    <div class="modal-header">
+      <h2 class="modal-title d-flex align-items-center gap-2" id="vezzaVencidoTitulo"><span class="text-danger d-inline-flex"><%- icon('alert', { size: 20 }) %></span><%= a.titulo %></h2>
+      <button type="button" class="modal-close" data-vezza-cerrar aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="vezzaVencidoTexto" class="mb-0">Aboná el saldo vencido en el portal de VEZZA para mantener el sistema al día. Si ya lo pagaste, este aviso se va solo apenas VEZZA registre el pago.</p>
+      <div class="abonar-resumen mb-0">
+        <p class="abonar-resumen__label">Saldo vencido · <%= a.plan %></p>
+        <div class="abonar-resumen__monto"><%= formatoVezza.monto(a.monto, a.moneda) %></div>
+        <% if (vencio) { %><p class="abonar-resumen__concepto">Vencimiento: <%= vencio %></p><% } %>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline-secondary" data-vezza-cerrar>Ahora no</button>
+        <a href="/vezza" class="btn btn-outline-secondary">Ver mi cuenta</a>
+        <% if (a.puedePagar) { %>
+          <form method="post" action="/vezza/acceder" target="_blank" rel="noopener" data-vezza-pagar>
+            <button type="submit" class="btn btn-naranja">Pagar en el portal de VEZZA <%- icon('arrowRight', { size: 15 }) %></button>
+          </form>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js/vezzaVencido.js"></script>

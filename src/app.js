@@ -67,6 +67,9 @@ app.use((req, res, next) => {
 // ── Envío único: el mismo formulario no se registra dos veces ────
 app.use(require('./middlewares/envioUnico'))
 
+// ── Pago a VEZZA vencido: ventana para abonarlo en todas las pantallas (solo el dueño) ──
+app.use(require('./middlewares/alertaVezza'))
+
 // ── Rutas ────────────────────────────────────────────────────────
 const auth = require('./middlewares/auth')
 const roles = require('./middlewares/roles')

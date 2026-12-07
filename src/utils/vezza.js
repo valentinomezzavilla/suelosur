@@ -1,4 +1,5 @@
 'use strict'
+const { fmtFecha } = require('./fecha')
 // "Acceder a VEZZA": reglas puras (sin base ni red) de los comprobantes de pago que VEZZA le emite al negocio
 // y formatos para mostrarlos. El guardado vive en src/models/vezzaComprobantes.model.js.
 
@@ -118,4 +119,7 @@ function diasVezza(dias) {
   return dias < 0 ? `venció hace ${n} ${unidad}` : `faltan ${n} ${unidad}`
 }
 
-module.exports = { NUMERO_COMPROBANTE, LEYENDA_COMPROBANTE, DIAS_DE_AVISO, leerComprobante, resumirComprobante, detallarComprobante, montoVezza, diaLargoVezza, diasVezza, alertaDePago }
+/** Cómo se escriben el monto, el día y los días del aviso de vencimiento (inicio del dueño y ventana de pago vencido). */
+const formatoVezza = { monto: montoVezza, dia: (d) => fmtFecha(d) || '—', dias: diasVezza }
+
+module.exports = { formatoVezza, NUMERO_COMPROBANTE, LEYENDA_COMPROBANTE, DIAS_DE_AVISO, leerComprobante, resumirComprobante, detallarComprobante, montoVezza, diaLargoVezza, diasVezza, alertaDePago }

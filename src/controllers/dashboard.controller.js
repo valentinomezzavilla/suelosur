@@ -6,10 +6,7 @@ const EmpleadosModel = require('../models/empleados.model')
 const AlertasModel = require('../models/alertas.model')
 const { resolverPeriodo, etiquetaPeriodo } = require('../utils/periodos')
 const Vezza = require('../services/vezza.service')
-const { montoVezza } = require('../utils/vezza')
-const { fmtFecha } = require('../utils/fecha')
-
-const formatoVezza = { monto: montoVezza, dia: (d) => fmtFecha(d) || '—' }
+const { formatoVezza } = require('../utils/vezza')
 
 const DashboardController = {
   async index(req, res) {
