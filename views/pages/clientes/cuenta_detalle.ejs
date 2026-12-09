@@ -196,7 +196,8 @@
         </tr>
       </thead>
       <tbody>
-        <% if (filtros.desde) { %>
+        <%# Con remito no hay período: no hay saldo inicial %>
+        <% if (filtros.desde && !filtros.remito) { %>
         <tr class="table-light">
           <td colspan="6" class="text-muted small">Saldo inicial</td>
           <td class="text-end fw-semibold <%= saldoCls(estado.saldoInicial) %>"><%= money(estado.saldoInicial) %></td>
@@ -239,6 +240,11 @@
           <td class="text-end fw-semibold <%= anulado ? 'text-muted' : saldoCls(m.saldo) %>"><%= anulado ? '—' : money(m.saldo) %></td>
           <td class="text-center">
             <div class="acciones-fila">
+            <%# Detalle de la operación en una ventana (public/js/detalleOperacion.js) %>
+            <% if (m.id_op_encabezado) { %>
+              <%- include('../../partials/btn_icono', { icono: 'eye', etiqueta: 'Ver detalle de la operación', clase: 'btn-outline-secondary btn-detalle-op',
+                    attrs: { 'data-url': '/clientes/cuentas/' + cliente.id + '/operaciones/' + m.id_op_encabezado + '/detalle', 'data-nombre': m.descripcion } }) %>
+            <% } %>
             <% if (m.tipo === 'pago' && !anulado && puedeAnular) { %>
               <form action="/clientes/<%= cliente.id %>/cuenta/movimiento/<%= m.id %>/anular" method="POST" class="d-inline form-anular-pago"
                     data-monto="<%= money(m.monto) %>">
@@ -293,6 +299,16 @@
 
 <!-- Modal de pago (elige a qué operaciones se aplica) -->
 <%- include('../../partials/modal_pago_cuenta') %>
+<!-- Detalle de una operación (botón ojo de cada fila) -->
+<div id="modal-detalle-op" class="modal-overlay" style="display:none">
+  <div class="modal-box modal-box--lg" role="dialog" aria-modal="true" aria-labelledby="detalleOpTitulo">
+    <div class="modal-header">
+      <h2 class="modal-title" id="detalleOpTitulo">Detalle — <span id="detalleOpNombre"></span></h2>
+      <button type="button" class="modal-close" id="detalleOpCerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body" id="detalleOpCuerpo"></div>
+  </div>
+</div>
 <!-- Marcar pendiente una operación (con vista previa de lo que cambia) -->
 <%- include('../../partials/modal_estado_pago') %>
 <!-- Agregar / editar el N° de factura de una operación -->

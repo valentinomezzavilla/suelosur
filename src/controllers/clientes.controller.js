@@ -122,16 +122,22 @@ const ClientesController = {
       // pantalla usan fechas y obra; el PDF es la liquidación del cliente con todos.
       const filtros = normalizarFiltros({ ...req.query, clienteId: String(cli.id) }, hoyISO())
       const obra = await ClientesModel.obrasElegidas(cli.id, filtros.obra)
-      // Obra y remito: los movimientos son los cargos de esas operaciones (y todos los pagos del cliente)
+      // Imputación de la cuenta: cuánto falta de cada cargo, "Saldar" por operación (todos sus
+      // cargos juntos, p. ej. con el IVA, por lo que falta exacto) y a qué se aplicó cada pago
+      const imp = await ClientesModel.imputacionDe(cli.id)
+      // Obra: los cargos de sus operaciones y todos los pagos. Remito: solo sus operaciones y los
+      // pagos que se les aplicaron, nada más.
       const opIds = await ClientesModel.opIdsFiltrados(cli.id, obra, filtros.remito)
-      const estado = await ClientesModel.estadoCuenta(cli.id, { desde: filtros.desde, hasta: filtros.hasta, obra: opIds ? { opIds } : null })
+      let pagosIds = null
+      if (filtros.remito) {
+        const ids = new Set((opIds || []).map(String))
+        pagosIds = new Set(Object.entries(imp.aplicaciones).filter(([, apl]) => apl.some(a => a.idOp && ids.has(String(a.idOp)))).map(([id]) => String(id)))
+      }
+      const estado = await ClientesModel.estadoCuenta(cli.id, { desde: filtros.desde, hasta: filtros.hasta, obra: opIds ? { opIds } : null, pagosIds })
       // Tarjetas de operaciones: con TODOS los filtros (obra, estado de pago, tipos y fechas), como el PDF
       const resumenOps = (await require('../models/liquidaciones.model').liquidacion(filtros)).resumen
       const obras = await ClientesModel.obras(cli.id)
       const cliente = { ...cli, telefono: cli.telefono || cli.tel_whatsapp, saldo: cli.saldo ?? 0 }
-      // Imputación de la cuenta: cuánto falta de cada cargo, "Saldar" por operación (todos sus
-      // cargos juntos, p. ej. con el IVA, por lo que falta exacto) y a qué se aplicó cada pago
-      const imp = await ClientesModel.imputacionDe(cli.id)
       const pendientes = Object.fromEntries(Object.entries(imp.cargos).map(([id, c]) => [id, c.restante]))
       const saldarPorCargo = {}
       for (const it of await ClientesModel.pendientesDeCobro(cli.id, undefined, imp)) {
@@ -151,10 +157,22 @@ const ClientesController = {
         cliente, estado, resumenOps, pendientes, saldarPorCargo, aplicadoA, aFavorPorPago, saldo, obras, obra, TIPOS, opsNroFactura, descuentosVigentes,
         periodoLabel: etiquetaPeriodo({ preset: 'rango', desde: filtros.desde, hasta: filtros.hasta }),
         filtros: { ...filtros, obra: obra ? obra.claves : [] },
-        scripts: ['/js/modalAbonar.js', '/js/estadoPago.js', '/js/nroFactura.js', '/js/observacionPdf.js', '/js/filtroObra.js', '/js/descuentos.js'],
+        scripts: ['/js/modalAbonar.js', '/js/estadoPago.js', '/js/nroFactura.js', '/js/observacionPdf.js', '/js/filtroObra.js', '/js/descuentos.js', '/js/detalleOperacion.js'],
       })
     } catch (err) {
       console.error(err); req.flash('error', 'Error.'); res.redirect('/clientes/cuentas')
+    }
+  },
+
+  // Detalle de una operación del cliente para la ventana de la cuenta corriente (la misma tarjeta
+  // que Liquidaciones: renglones, total, pagado, resta y sus acciones). Devuelve solo ese HTML.
+  async operacionDetalle(req, res) {
+    try {
+      const o = await require('../models/liquidaciones.model').operacion(req.params.opId)
+      if (!o || String(o.id_cliente) !== String(req.params.id)) return res.status(404).send('<p class="text-muted">La operación no existe.</p>')
+      res.render('partials/liquidacion_operacion', { layout: false, o, ESTADOS: require('../utils/liquidaciones').ESTADOS, sinSeleccion: true })
+    } catch (err) {
+      console.error(err); res.status(500).send('<p class="text-danger">No se pudo cargar el detalle.</p>')
     }
   },
 

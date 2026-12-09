@@ -13,9 +13,9 @@
   <div class="liq-op__head">
     <div class="liq-op__titulo">
       <%# Selección para marcar / quitar "para facturar" en grupo (public/js/liquidacionesFacturar.js) %>
-      <input type="checkbox" class="liq-op__sel js-liq-sel" value="<%= o.id %>"
+      <% if (!locals.sinSeleccion) { %><input type="checkbox" class="liq-op__sel js-liq-sel" value="<%= o.id %>"
              aria-label="Seleccionar <%= nroTxt %>" data-neto="<%= o.neto || 0 %>" data-iva="<%= o.iva || 0 %>"
-             data-marcada="<%= o.paraFacturar ? 1 : 0 %>" <%= o.facturado ? 'disabled title="Ya facturada"' : '' %>>
+             data-marcada="<%= o.paraFacturar ? 1 : 0 %>" <%= o.facturado ? 'disabled title="Ya facturada"' : '' %>><% } %>
       <strong><%= nroTxt %></strong>
       <span><%= formatFecha(o.fecha) %></span>
       <span><%= o.tipoTexto %></span>

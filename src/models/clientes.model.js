@@ -535,7 +535,9 @@ const ClientesModel = {
   // Estado de cuenta de un período: movimientos + saldo inicial/final + totales.
   // Convención de signo: monto < 0 = débito (deuda), monto > 0 = crédito (pago/ajuste a favor).
   // obra (de obrasElegidas): solo los cargos de esas obras y todos los pagos del cliente.
-  async estadoCuenta(clienteId, { desde, hasta, obra } = {}) {
+  // pagosIds (Set de ids, con obra): en vez de todos los pagos, solo esos (los aplicados a esas
+  // operaciones: así un remito muestra lo suyo y nada más).
+  async estadoCuenta(clienteId, { desde, hasta, obra, pagosIds = null } = {}) {
     const opIds = obra ? new Set(obra.opIds.map(String)) : null
     const wheres = ['cliente_id = ?']
     const params = [clienteId]
@@ -549,7 +551,9 @@ const ClientesModel = {
 
     let saldoInicial = 0
     if (opIds) {
-      movimientos = movimientos.filter(m => movimientoDeObra(m, opIds))
+      movimientos = movimientos.filter(pagosIds
+        ? (m => (m.id_op_encabezado != null && opIds.has(String(m.id_op_encabezado))) || pagosIds.has(String(m.id)))
+        : (m => movimientoDeObra(m, opIds)))
       if (desde) {
         const antes = movimientos.filter(m => String(m.created_at).slice(0, 10) < desde && !Number(m.anulado))
         saldoInicial = antes.reduce((s, m) => s + Number(m.monto), 0)
