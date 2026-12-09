@@ -40,11 +40,14 @@ function normalizarFiltros(q = {}, hoy) {
   // Obras: una o varias (claves); solo valen con cliente, porque las obras son del cliente
   const obra = clienteId ? clavesObra(q.obra) : []
   const pedidos = (Array.isArray(q.tipos) ? q.tipos : [q.tipos]).filter(t => Object.hasOwn(TIPOS, t))
+  // Remito: solo con cliente (como las obras). Un remito se busca en todas las fechas: el período no lo recorta.
+  const remito = clienteId ? String(q.remito ?? '').replace(/\D/g, '').slice(0, 8) : ''
   return {
     clienteId,
     obra,
-    desde: fechaValida(q.desde) ? q.desde : mes.desde,
-    hasta: fechaValida(q.hasta) ? q.hasta : mes.hasta,
+    remito,
+    desde: remito ? '2000-01-01' : (fechaValida(q.desde) ? q.desde : mes.desde),
+    hasta: remito ? '2099-12-31' : (fechaValida(q.hasta) ? q.hasta : mes.hasta),
     tipos: pedidos.length ? Object.keys(TIPOS).filter(t => pedidos.includes(t)) : Object.keys(TIPOS),
     estadoPago: ESTADOS_FILTRO.includes(q.estadoPago) ? q.estadoPago : 'todas',
   }

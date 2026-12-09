@@ -491,6 +491,23 @@ const ClientesModel = {
     return unirObras(lista.map(clave => todas.find(o => o.clave === clave) || { clave, nombre: clave, opIds: [] }))
   },
 
+  // Operaciones del cliente con ese N° de remito (sin anuladas): ids. Remito vacío → null (sin filtro).
+  async opIdsDeRemito(clienteId, remito) {
+    const n = String(remito ?? '').replace(/\D/g, '')
+    if (!n) return null
+    return (await query(`SELECT id FROM op_encabezado WHERE id_cliente = ? AND nro_remito = ? AND estado <> 'anulado'`, [clienteId, Number(n)])).rows.map(r => r.id)
+  },
+
+  // Operaciones que dejan pasar las obras elegidas Y el remito juntos (null = sin ningún filtro)
+  async opIdsFiltrados(clienteId, obra, remito) {
+    const porRemito = await this.opIdsDeRemito(clienteId, remito)
+    const porObra = obra ? obra.opIds : null
+    if (!porRemito) return porObra
+    if (!porObra) return porRemito
+    const deObra = new Set(porObra.map(String))
+    return porRemito.filter(id => deObra.has(String(id)))
+  },
+
   // Cliente y obras que se eligieron en un filtro (componente filtro_cliente_obra), listos
   // para la pantalla y para filtrar: { clienteSel, obras, obra, opIds, claves }.
   //   clienteSel → { id, numero, nombreCompleto } (null si no hay cliente o no existe)

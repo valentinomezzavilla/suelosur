@@ -320,7 +320,7 @@ const LiquidacionesModel = {
   },
 
   // filtros: salida de normalizarFiltros (utils/liquidaciones)
-  async liquidacion({ clienteId, obra, desde, hasta, tipos, estadoPago }) {
+  async liquidacion({ clienteId, obra, remito, desde, hasta, tipos, estadoPago }) {
     if (clienteId) {
       const existe = (await query(`SELECT 1 FROM clientes WHERE id = ?`, [clienteId])).rowCount
       if (!existe) return { clientes: [], resumen: L.resumir([]), clienteInexistente: true }
@@ -328,7 +328,9 @@ const LiquidacionesModel = {
     // Una o varias obras: las operaciones de todas (null = todas las obras)
     const obraElegida = clienteId ? await ClientesModel.obrasElegidas(clienteId, obra) : null
 
-    let { ops } = await calcularOperaciones({ clienteId, desde, hasta, tipos, opIds: obraElegida ? obraElegida.opIds : null })
+    // Obras y remito (de ese cliente) juntos: solo las operaciones que cumplen los dos
+    const opIds = clienteId ? await ClientesModel.opIdsFiltrados(clienteId, obraElegida, remito) : null
+    let { ops } = await calcularOperaciones({ clienteId, desde, hasta, tipos, opIds })
     ops = L.filtrarPorEstado(ops, estadoPago)
 
     const fichas = await datosClientes(clienteId ? [clienteId] : [...new Set(ops.map(o => o.id_cliente))])
@@ -343,7 +345,7 @@ const LiquidacionesModel = {
       clientes.push({
         cliente: fichas[id],
         operaciones: g.operaciones,
-        pagos: clienteId && !obraElegida ? await pagosDelCliente(clienteId, { desde, hasta }) : null,
+        pagos: clienteId && !obraElegida && !remito ? await pagosDelCliente(clienteId, { desde, hasta }) : null,
         resumen: L.resumir(g.operaciones),
         // Resumen por obra: con todas las obras o con varias elegidas
         porObra: porObra.length > 1 ? porObra.map(o => ({ nombre: o.nombre, resumen: o.resumen })) : [],

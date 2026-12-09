@@ -16,6 +16,7 @@
   const qsPdf = (() => {
     const p = new URLSearchParams()
     for (const o of [].concat(filtros.obra || [])) p.append('obra', o)
+    if (filtros.remito) p.append('remito', filtros.remito)
     p.set('desde', filtros.desde); p.set('hasta', filtros.hasta)
     filtros.tipos.forEach(t => p.append('tipos', t))
     p.set('estadoPago', filtros.estadoPago)
@@ -71,6 +72,11 @@
     <form method="GET" action="/clientes/cuentas/<%= cliente.id %>">
       <div class="row g-2 align-items-end mb-2">
         <%- include('../../partials/filtro_obras', { obras, elegidas: filtros.obra, clase: 'col-12 col-md-5' }) %>
+        <div class="col-6 col-md-2">
+          <label class="form-label" for="filtroRemito">Remito</label>
+          <input type="text" id="filtroRemito" name="remito" class="form-control" value="<%= filtros.remito || '' %>" inputmode="numeric" maxlength="8"
+                 placeholder="N° de remito" autocomplete="off" title="Con un remito se buscan todas las fechas">
+        </div>
         <div class="col-6 col-md-3">
           <label class="form-label">Estado de pago</label>
           <select name="estadoPago" class="form-select">
@@ -83,11 +89,11 @@
       <div class="row g-2 align-items-end">
         <div class="col-6 col-md-2">
           <label class="form-label">Desde</label>
-          <input type="date" name="desde" class="form-control" value="<%= filtros.desde %>">
+          <input type="date" name="desde" class="form-control" value="<%= filtros.remito ? '' : filtros.desde %>">
         </div>
         <div class="col-6 col-md-2">
           <label class="form-label">Hasta</label>
-          <input type="date" name="hasta" class="form-control" value="<%= filtros.hasta %>">
+          <input type="date" name="hasta" class="form-control" value="<%= filtros.remito ? '' : filtros.hasta %>">
         </div>
         <div class="col-12 col-md-5">
           <label class="form-label d-block">Operaciones</label>
@@ -102,7 +108,7 @@
           <a href="/clientes/cuentas/<%= cliente.id %>" class="btn btn-outline-secondary">Limpiar</a>
         </div>
       </div>
-      <p class="form-text mb-0 mt-2">Los movimientos de abajo se filtran por fechas y obra<% if (obra) { %> (con <%= obra.nombres.length > 1 ? 'las obras' : 'la obra' %> <strong><%= obra.nombre %></strong> se ven sus cargos y todos los pagos del cliente, que no están atados a una obra)<% } %>. Las tarjetas de operaciones y el PDF usan todos los filtros.</p>
+      <p class="form-text mb-0 mt-2">Los movimientos de abajo se filtran por fechas, obra y remito (con un remito se buscan todas las fechas)<% if (obra) { %> (con <%= obra.nombres.length > 1 ? 'las obras' : 'la obra' %> <strong><%= obra.nombre %></strong> se ven sus cargos y todos los pagos del cliente, que no están atados a una obra)<% } %>. Las tarjetas de operaciones y el PDF usan todos los filtros.</p>
     </form>
   </div>
 </div>

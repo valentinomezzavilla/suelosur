@@ -122,7 +122,9 @@ const ClientesController = {
       // pantalla usan fechas y obra; el PDF es la liquidación del cliente con todos.
       const filtros = normalizarFiltros({ ...req.query, clienteId: String(cli.id) }, hoyISO())
       const obra = await ClientesModel.obrasElegidas(cli.id, filtros.obra)
-      const estado = await ClientesModel.estadoCuenta(cli.id, { desde: filtros.desde, hasta: filtros.hasta, obra })
+      // Obra y remito: los movimientos son los cargos de esas operaciones (y todos los pagos del cliente)
+      const opIds = await ClientesModel.opIdsFiltrados(cli.id, obra, filtros.remito)
+      const estado = await ClientesModel.estadoCuenta(cli.id, { desde: filtros.desde, hasta: filtros.hasta, obra: opIds ? { opIds } : null })
       // Tarjetas de operaciones: con TODOS los filtros (obra, estado de pago, tipos y fechas), como el PDF
       const resumenOps = (await require('../models/liquidaciones.model').liquidacion(filtros)).resumen
       const obras = await ClientesModel.obras(cli.id)
