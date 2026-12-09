@@ -71,6 +71,9 @@
       <% if (puedeCambiarPago && (o.estado === 'pagada' || o.estado === 'parcial') && !o.estimado) { %>
         <%- include('btn_icono', { icono: 'clock', etiqueta: 'Marcar pendiente', clase: 'btn-outline-danger btn-estado-pago',
               attrs: { 'data-id': o.id, 'data-accion': 'pendiente', 'data-nombre': nroTxt + ' · ' + o.tipoTexto } }) %>
+        <%# Pagos de la operación: anular cada uno por separado %>
+        <%- include('btn_icono', { icono: 'receipt', etiqueta: 'Ver los pagos y anularlos de a uno', clase: 'btn-outline-secondary btn-pagos-op',
+              attrs: { 'data-id': o.id, 'data-nombre': nroTxt + ' · ' + o.tipoTexto } }) %>
       <% } %>
     <% } %>
   </div>

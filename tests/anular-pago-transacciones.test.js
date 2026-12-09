@@ -259,15 +259,15 @@ describe('ícono y modal de anular pago en Transacciones (vista)', () => {
     const { data, html } = await pagina('admin_ventas')
     assert.ok(data.movimientos.some(m => m.origen === 'transaccion' && String(m.id) === String(tx)), 'el cobro de contado tiene que estar en la tabla')
     assert.equal((html.match(/btn-anular-pago/g) || []).length, 0)
-    assert.doesNotMatch(html, /id="modal-anular-pago"/)
   })
 
   it('la página trae el modal de anular pago y el script', async () => {
-    const { data, html } = await pagina('dueno')
+    const { html } = await pagina('dueno')
     for (const id of ['modal-anular-pago', 'formAnularPago', 'anularPagoMotivo', 'anularPagoOps', 'anularPagoConfirmar']) {
       assert.match(html, new RegExp(`id="${id}"`), id)
     }
-    assert.ok(data.scripts.includes('/js/anularPago.js'))
+    // El modal y su script llegan con el parcial común modal_estado_pago (también lo usan Ventas, Liquidaciones…)
+    assert.match(html, /<script src="\/js\/anularPago\.js">/)
   })
 
   it('el script de la pantalla tiene sintaxis válida', () => {

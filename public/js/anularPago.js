@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════
 // Modal "Anular pago" de un pago de cliente (views/partials/modal_anular_pago.ejs).
-// Lo abre cualquier botón .btn-anular-pago: data-id (pago), data-codigo, data-cliente, data-monto.
+// Lo abre cualquier botón .btn-anular-pago: data-id (pago), data-codigo, data-cliente, data-monto,
+// o window.anularPagoCliente.abrir({ id, codigo, cliente, monto }).
 // Trae primero qué va a cambiar (GET /transacciones/pagos/:id/anular/vista-previa) y deja confirmar
 // solo con motivo y sin bloqueos; el pago se anula recién con el POST del formulario.
 // ═══════════════════════════════════════════════════════════════════
@@ -55,11 +56,11 @@
         return t + ': ' + pesos(o.quitado);
     }
 
-    async function abrir(boton) {
+    async function abrir(datos) {
         const mia = ++pedido;
-        const id = boton.dataset.id;
-        $('anularPagoCodigo').textContent = boton.dataset.codigo || '';
-        $('anularPagoCliente').textContent = (boton.dataset.cliente || '') + ' · ' + pesos(boton.dataset.monto);
+        const id = datos.id;
+        $('anularPagoCodigo').textContent = datos.codigo || '';
+        $('anularPagoCliente').textContent = (datos.cliente || '') + ' · ' + pesos(datos.monto);
         limpiar();
         modal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
@@ -95,7 +96,12 @@
         motivo.focus();
     }
 
-    document.querySelectorAll('.btn-anular-pago').forEach((b) => b.addEventListener('click', () => abrir(b)));
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('.btn-anular-pago');
+        if (b) abrir(b.dataset);
+    });
+    // También lo abre el modal "Pagos de la operación" (pagosOperacion.js)
+    window.anularPagoCliente = { abrir };
     motivo.addEventListener('input', () => { confirmar.disabled = !motivo.value.trim(); });
     [$('anularPagoCerrar'), $('anularPagoCerrar2'), $('anularPagoCancelar')].forEach((b) => b.addEventListener('click', cerrar));
     modal.addEventListener('click', (e) => { if (e.target === modal) cerrar(); });

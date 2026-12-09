@@ -538,6 +538,56 @@ async function marcarPagadaCuenta(op, { usuario, metodo_pago, fechaDia }) {
   return publico(plan)
 }
 
+// ── Pagos de una operación (para anularlos de a uno) ──────────────────
+// Cada pago que está cubriendo la operación, aparte: los de cuenta corriente (un pago puede
+// cubrir también otras operaciones: `aplicado` es lo que puso en ésta) y los cobros de contado.
+// Anular uno deja a la operación debiendo solo lo que ese pago había cubierto; los demás siguen.
+async function pagosDeOperacion(idOp) {
+  const op = await cargarOp(idOp)
+  const res = { idOp: Number(idOp), nroOp: op ? nroOp(op.nro_op) : null, pagos: [], aviso: null }
+  if (!op) { res.aviso = 'La operación no existe.'; return res }
+  if (op.grupo_todo_junto) {
+    res.aviso = 'Es un alquiler de varios contenedores cobrado todo junto: los pagos son del grupo. Anulalos desde la cuenta corriente del cliente.'
+    return res
+  }
+  if (op.id_cliente) {
+    const imp = await ClientesModel.imputacionDe(op.id_cliente)
+    const movs = new Map(imp.movs.map(m => [String(m.id), m]))
+    for (const [idPago, apl] of Object.entries(imp.aplicaciones)) {
+      const m = movs.get(String(idPago))
+      const aplicado = r2(apl.filter(a => a.idOp && String(a.idOp) === String(op.id)).reduce((t, a) => t + a.monto, 0))
+      if (!m || m.tipo !== 'pago' || aplicado <= EPS) continue
+      res.pagos.push({ tipo: 'cuenta', id: Number(m.id), fecha: m.created_at, metodo: m.metodo_pago || null, descripcion: m.descripcion || '', monto: r2(m.monto), aplicado })
+    }
+  }
+  for (const c of await cobrosDeContado(op.id)) {
+    res.pagos.push({ tipo: 'contado', id: Number(c.id), fecha: c.fecha, metodo: c.metodo_pago || 'efectivo', descripcion: '', monto: r2(c.monto), aplicado: r2(c.monto) })
+  }
+  res.pagos.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id)
+  return res
+}
+
+// Anula UN cobro de contado de una operación: el cobro se borra (con su egreso a tercero, si lo
+// tenía), la operación sigue y vuelve a deber ese importe. Queda en la auditoría con el motivo.
+async function anularCobro(idTx, { usuario = null, motivo = '' } = {}) {
+  const texto = String(motivo || '').trim().slice(0, 300)
+  if (texto.length < 3) throw new Error('Indicá el motivo.')
+  const tx = (await query(`SELECT * FROM transacciones WHERE id = ?`, [idTx])).rows[0]
+  if (!tx || !tx.id_op_encabezado || tx.tipo === 'Ajuste') throw new Error('Ese cobro no existe.')
+  const metodo = tx.metodo_pago || 'efectivo'
+  if (SIN_COBRO.includes(metodo)) throw new Error('Ese pago es de cuenta corriente: anulalo desde la cuenta corriente del cliente.')
+  if (!COBRO_CONTADO.includes(metodo)) throw new Error(`El cobro es con ${metodo}: anulalo desde Cheques.`)
+  const op = await cargarOp(tx.id_op_encabezado)
+  if (!op) throw new Error('La operación no existe.')
+  if (op.grupo_todo_junto) throw new Error('Es un alquiler de varios contenedores cobrado todo junto: el cobro no se puede anular por separado.')
+  await transaction(async (q) => {
+    await q(`DELETE FROM transacciones WHERE id = ?`, [idTx])
+    await require('../services/tercero.service').borrarDeTransaccion(idTx, q)
+  })
+  await auditar('anular_cobro', op, usuario, { motivo: texto, transaccion: Number(idTx), monto: Number(tx.monto), metodo, fecha: tx.fecha })
+  return { nroOp: nroOp(op.nro_op), monto: r2(tx.monto) }
+}
+
 async function auditar(accion, op, usuario, detalle) {
   await require('../utils/auditoria').registrarAuditoria({
     entidad_tipo: 'operacion', entidad_id: op.id, accion, usuario,
@@ -548,4 +598,5 @@ async function auditar(accion, op, usuario, detalle) {
 module.exports = {
   calcularReversion, planPendiente, vistaPreviaPendiente, marcarPendiente,
   planPagada, vistaPreviaPagada, marcarPagada,
+  pagosDeOperacion, anularCobro,
 }

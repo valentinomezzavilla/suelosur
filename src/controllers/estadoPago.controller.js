@@ -21,6 +21,23 @@ const EstadoPagoController = {
     }
   },
 
+  // GET /estado-pago/:id/pagos → los pagos de la operación, para anularlos de a uno
+  async pagos(req, res) {
+    try { res.json(await EstadoPago.pagosDeOperacion(req.params.id)) }
+    catch (err) { console.error(err); res.status(500).json({ error: 'No se pudieron leer los pagos.' }) }
+  },
+
+  // POST /estado-pago/cobros/:id/anular → anula un cobro de contado (los de cuenta corriente van por /transacciones/pagos)
+  async anularCobro(req, res) {
+    try {
+      const r = await EstadoPago.anularCobro(req.params.id, { usuario: usuario(req), motivo: req.body.motivo })
+      req.flash('success', `Cobro de $${r.monto.toLocaleString('es-AR')} de ${r.nroOp} anulado: la operación vuelve a deber ese importe.`)
+    } catch (err) {
+      console.error(err); req.flash('error', err.message || 'No se pudo anular el cobro.')
+    }
+    res.redirect('back')
+  },
+
   async marcarPendiente(req, res) {
     try {
       const r = await EstadoPago.marcarPendiente(req.params.id, { usuario: usuario(req), motivo: req.body.motivo, soloEsta: req.body.soloEsta === '1' })
