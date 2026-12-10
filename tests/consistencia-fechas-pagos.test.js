@@ -172,11 +172,12 @@ describe('Transacciones: entradas y salidas', () => {
     assert.deepEqual(M._filtro({ categoria: 'todas' }), { where: '', params: [] })
     assert.deepEqual(M._filtro({ categoria: 'cualquiera' }), { where: '', params: [] })
   })
-  it('remito e id son solo de cobros; la fecha es la de pago', () => {
+  it('remito trae cobros y pagos de cliente aplicados a ese remito; la fecha es la de pago', () => {
     const { where, params } = M._filtro({ remito: '15', fechaDesde: '2026-10-01', fechaHasta: '2026-10-31' })
     assert.match(where, /u\.origen = 'transaccion' AND u\.nro_remito = \?/)
+    assert.match(where, /u\.origen = 'pago_cliente' AND EXISTS[\s\S]*o\.nro_remito = \?/)
     assert.match(where, /LEFT\(u\.fecha, 10\) >= \?/)
-    assert.deepEqual(params, [15, '2026-10-01', '2026-10-31'])
+    assert.deepEqual(params, [15, 15, '2026-10-01', '2026-10-31'])
   })
   it('las ventas a cuenta corriente no suman a lo que entró', () => {
     assert.deepEqual(M.totalesDe([

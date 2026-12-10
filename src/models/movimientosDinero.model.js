@@ -122,7 +122,13 @@ function filtro({ categoria, tipo, id, codigo, clienteId, opIds, cliente, remito
   const codigoEnNombre = texto ? codigoDeTexto(texto, { estricto: true }) : null
   if (codigoEnNombre) { const c = condicionCodigo(codigoEnNombre); w.push(c.sql); p.push(...c.params) }
   else if (texto) { w.push('u.persona ILIKE ?'); p.push(`%${texto}%`) }
-  if (remito && String(remito).trim()) { w.push(`u.origen = 'transaccion' AND u.nro_remito = ?`); p.push(Number(remito) || 0) }
+  // Remito: los cobros de ese remito y los pagos de cliente que se aplicaron a una operación con ese remito
+  if (remito && String(remito).trim()) {
+    w.push(`((u.origen = 'transaccion' AND u.nro_remito = ?) OR (u.origen = 'pago_cliente' AND EXISTS (
+      SELECT 1 FROM imputaciones_pago i JOIN op_encabezado o ON o.id = i.id_op_encabezado
+      WHERE i.id_pago = u.id AND o.nro_remito = ?)))`)
+    p.push(Number(remito) || 0, Number(remito) || 0)
+  }
   const nro = nroOpDeTexto(nroOp)
   if (nro != null) { w.push('u.id_op_encabezado IN (SELECT id FROM op_encabezado WHERE nro_op = ?)'); p.push(nro) }
   if (fechaDesde) { w.push('LEFT(u.fecha, 10) >= ?'); p.push(fechaDesde) }
