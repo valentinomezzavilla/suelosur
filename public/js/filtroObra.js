@@ -19,6 +19,9 @@
         const cuenta = caja.querySelector('.filtro-obras__cuenta');
         const limpiar = caja.querySelector('.filtro-obras__limpiar');
         const buscadorDesde = Number(caja.dataset.buscadorDesde) || 7;
+        // Textos del botón: por defecto los de Obra; el filtro de Material trae los suyos
+        const todasTxt = caja.dataset.todas || 'Todas las obras';
+        const pluralTxt = caja.dataset.plural || 'obras';
         const casillas = () => [...lista.querySelectorAll('input[type="checkbox"]')];
         const nombreDe = (c) => c.parentElement.textContent.trim();
 
@@ -26,9 +29,9 @@
         function resumir() {
             const todas = casillas();
             const marcadas = todas.filter(c => c.checked).map(nombreDe);
-            texto.textContent = !marcadas.length ? 'Todas las obras'
+            texto.textContent = !marcadas.length ? todasTxt
                 : marcadas.length === 1 ? marcadas[0]
-                : `${marcadas.length} obras: ${marcadas.join(', ')}`;
+                : `${marcadas.length} ${pluralTxt}: ${marcadas.join(', ')}`;
             boton.title = marcadas.length > 1 ? marcadas.join(' · ') : '';
             cuenta.textContent = marcadas.length
                 ? `${marcadas.length} de ${todas.length} marcada${marcadas.length === 1 ? '' : 's'}`

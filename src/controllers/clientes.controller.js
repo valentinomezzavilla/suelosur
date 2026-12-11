@@ -127,7 +127,7 @@ const ClientesController = {
       const imp = await ClientesModel.imputacionDe(cli.id)
       // Obra: los cargos de sus operaciones y todos los pagos. Remito: solo sus operaciones y los
       // pagos que se les aplicaron, nada más.
-      const opIds = await ClientesModel.opIdsFiltrados(cli.id, obra, filtros.remito)
+      const opIds = await ClientesModel.opIdsFiltrados(cli.id, obra, filtros.remito, filtros.material)
       let pagosIds = null
       if (filtros.remito) {
         const ids = new Set((opIds || []).map(String))
@@ -137,6 +137,7 @@ const ClientesController = {
       // Tarjetas de operaciones: con TODOS los filtros (obra, estado de pago, tipos y fechas), como el PDF
       const resumenOps = (await require('../models/liquidaciones.model').liquidacion(filtros)).resumen
       const obras = await ClientesModel.obras(cli.id)
+      const materiales = await require('../models/productos.model').opcionesFiltro(filtros.material)
       const cliente = { ...cli, telefono: cli.telefono || cli.tel_whatsapp, saldo: cli.saldo ?? 0 }
       const pendientes = Object.fromEntries(Object.entries(imp.cargos).map(([id, c]) => [id, c.restante]))
       const saldarPorCargo = {}
@@ -154,7 +155,7 @@ const ClientesController = {
       const descuentosVigentes = await require('../models/descuentos.model').cantidadVigentes(cli.id)
       res.render('pages/clientes/cuenta_detalle', {
         titulo: `Cuenta corriente — ${ClientesModel.nombreCompleto(cliente)}`,
-        cliente, estado, resumenOps, pendientes, saldarPorCargo, aplicadoA, aFavorPorPago, saldo, obras, obra, TIPOS, opsNroFactura, descuentosVigentes,
+        cliente, estado, resumenOps, pendientes, saldarPorCargo, aplicadoA, aFavorPorPago, saldo, obras, obra, materiales, TIPOS, opsNroFactura, descuentosVigentes,
         periodoLabel: etiquetaPeriodo({ preset: 'rango', desde: filtros.desde, hasta: filtros.hasta }),
         filtros: { ...filtros, obra: obra ? obra.claves : [] },
         scripts: ['/js/modalAbonar.js', '/js/estadoPago.js', '/js/nroFactura.js', '/js/observacionPdf.js', '/js/filtroObra.js', '/js/descuentos.js', '/js/detalleOperacion.js'],

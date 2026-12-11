@@ -320,7 +320,7 @@ const LiquidacionesModel = {
   },
 
   // filtros: salida de normalizarFiltros (utils/liquidaciones)
-  async liquidacion({ clienteId, obra, remito, desde, hasta, tipos, estadoPago }) {
+  async liquidacion({ clienteId, obra, material = [], remito, desde, hasta, tipos, estadoPago }) {
     if (clienteId) {
       const existe = (await query(`SELECT 1 FROM clientes WHERE id = ?`, [clienteId])).rowCount
       if (!existe) return { clientes: [], resumen: L.resumir([]), clienteInexistente: true }
@@ -328,8 +328,13 @@ const LiquidacionesModel = {
     // Una o varias obras: las operaciones de todas (null = todas las obras)
     const obraElegida = clienteId ? await ClientesModel.obrasElegidas(clienteId, obra) : null
 
-    // Obras y remito (de ese cliente) juntos: solo las operaciones que cumplen los dos
-    const opIds = clienteId ? await ClientesModel.opIdsFiltrados(clienteId, obraElegida, remito) : null
+    // Obras, remito (de ese cliente) y materiales juntos: solo las operaciones que cumplen todo.
+    // Con material se ven las ventas que lo llevan, completas (con todos sus renglones y su
+    // total): el estado de pago es de la operación entera. Los alquileres no llevan material.
+    const opIds = await ClientesModel.opIdsFiltrados(clienteId || null, obraElegida, remito, material)
+    const materialNombres = material.length
+      ? (await query(`SELECT nombre FROM productos WHERE id = ANY(?::bigint[]) ORDER BY nombre`, [material.map(Number)])).rows.map(r => r.nombre)
+      : []
     let { ops } = await calcularOperaciones({ clienteId, desde, hasta, tipos, opIds })
     ops = L.filtrarPorEstado(ops, estadoPago)
 
@@ -345,7 +350,7 @@ const LiquidacionesModel = {
       clientes.push({
         cliente: fichas[id],
         operaciones: g.operaciones,
-        pagos: clienteId && !obraElegida && !remito ? await pagosDelCliente(clienteId, { desde, hasta }) : null,
+        pagos: clienteId && !obraElegida && !remito && !material.length ? await pagosDelCliente(clienteId, { desde, hasta }) : null,
         resumen: L.resumir(g.operaciones),
         // Resumen por obra: con todas las obras o con varias elegidas
         porObra: porObra.length > 1 ? porObra.map(o => ({ nombre: o.nombre, resumen: o.resumen })) : [],
@@ -357,7 +362,9 @@ const LiquidacionesModel = {
     // Descuentos sobre el saldo total (no atados a una operación), para el PDF
     const descuentosSaldo = clienteId ? await require('./descuentos.model').sobreElSaldo(clienteId) : []
     return { clientes, resumen: L.resumir(ops), obra: obraElegida ? obraElegida.nombre : null,
-      obraEtiqueta: obraElegida ? obraElegida.etiqueta : null, saldo, descuentosSaldo }
+      obraEtiqueta: obraElegida ? obraElegida.etiqueta : null,
+      material: materialNombres.length ? materialNombres.join(', ') : null,
+      materialEtiqueta: materialNombres.length > 1 ? 'Materiales' : 'Material', saldo, descuentosSaldo }
   },
 
   // Saldo del cliente (utils/liquidaciones.saldoDelCliente): la cuenta corriente (igual a

@@ -6,6 +6,7 @@
     const f = { ...filtros, ...extra }
     if (f.clienteId) p.set('clienteId', f.clienteId)
     for (const o of [].concat(f.obra || [])) p.append('obra', o)
+    for (const m of [].concat(f.material || [])) p.append('material', m)
     p.set('desde', f.desde); p.set('hasta', f.hasta)
     f.tipos.forEach(t => p.append('tipos', t))
     p.set('estadoPago', f.estadoPago)
@@ -24,8 +25,9 @@
     <form method="GET" action="/liquidaciones">
       <div class="row g-2 align-items-end mb-2">
         <%- include('../../partials/filtro_cliente_obra', { clienteSel, obras, obraSel: filtros.obra,
-              claseCliente: 'col-12 col-md-5', claseObra: 'col-12 col-md-4' }) %>
-        <div class="col-6 col-md-3">
+              claseCliente: 'col-12 col-md-4', claseObra: 'col-12 col-md-3' }) %>
+        <%- include('../../partials/filtro_material', { materiales: locals.materiales || [], elegidos: filtros.material, clase: 'col-12 col-md-3' }) %>
+        <div class="col-6 col-md-2">
           <label class="form-label">Estado de pago</label>
           <select name="estadoPago" class="form-select">
             <option value="todas" <%= filtros.estadoPago === 'todas' ? 'selected' : '' %>>Todas</option>

@@ -16,6 +16,7 @@
   const qsPdf = (() => {
     const p = new URLSearchParams()
     for (const o of [].concat(filtros.obra || [])) p.append('obra', o)
+    for (const m of [].concat(filtros.material || [])) p.append('material', m)
     if (filtros.remito) p.append('remito', filtros.remito)
     p.set('desde', filtros.desde); p.set('hasta', filtros.hasta)
     filtros.tipos.forEach(t => p.append('tipos', t))
@@ -71,7 +72,8 @@
   <div class="card-body">
     <form method="GET" action="/clientes/cuentas/<%= cliente.id %>">
       <div class="row g-2 align-items-end mb-2">
-        <%- include('../../partials/filtro_obras', { obras, elegidas: filtros.obra, clase: 'col-12 col-md-5' }) %>
+        <%- include('../../partials/filtro_obras', { obras, elegidas: filtros.obra, clase: 'col-12 col-md-4' }) %>
+        <%- include('../../partials/filtro_material', { materiales: locals.materiales || [], elegidos: filtros.material, clase: 'col-12 col-md-3' }) %>
         <div class="col-6 col-md-2">
           <label class="form-label" for="filtroRemito">Remito</label>
           <input type="text" id="filtroRemito" name="remito" class="form-control" value="<%= filtros.remito || '' %>" inputmode="numeric" maxlength="8"
@@ -108,12 +110,12 @@
           <a href="/clientes/cuentas/<%= cliente.id %>" class="btn btn-outline-secondary">Limpiar</a>
         </div>
       </div>
-      <p class="form-text mb-0 mt-2">Los movimientos de abajo se filtran por fechas, obra y remito (con un remito se buscan todas las fechas)<% if (obra) { %> (con <%= obra.nombres.length > 1 ? 'las obras' : 'la obra' %> <strong><%= obra.nombre %></strong> se ven sus cargos y todos los pagos del cliente, que no están atados a una obra)<% } %>. Las tarjetas de operaciones y el PDF usan todos los filtros.</p>
+      <p class="form-text mb-0 mt-2">Los movimientos de abajo se filtran por fechas, obra, material y remito (con un remito se buscan todas las fechas)<% if (obra) { %> (con <%= obra.nombres.length > 1 ? 'las obras' : 'la obra' %> <strong><%= obra.nombre %></strong> se ven sus cargos y todos los pagos del cliente, que no están atados a una obra)<% } %><% if (filtros.material && filtros.material.length) { %>. Con material se ven los cargos de las ventas que lo llevan (la venta completa, con todos sus materiales) y todos los pagos del cliente<% } %>. Las tarjetas de operaciones y el PDF usan todos los filtros.</p>
     </form>
   </div>
 </div>
 
-<!-- Operaciones según todos los filtros (obra, estado de pago, tipos y fechas): lo mismo que el PDF -->
+<!-- Operaciones según todos los filtros (obra, material, estado de pago, tipos y fechas): lo mismo que el PDF -->
 <div class="liq-resumen mb-3">
   <div class="liq-resumen__caja"><span>Consumido en el período</span><strong><%= money(resumenOps.consumido) %></strong></div>
   <div class="liq-resumen__caja"><span>Pagado</span><strong class="text-success"><%= money(resumenOps.pagado) %></strong></div>

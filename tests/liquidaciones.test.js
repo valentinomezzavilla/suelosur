@@ -10,19 +10,19 @@ describe('rangoMes / normalizarFiltros', () => {
   })
   it('sin parámetros: todo por defecto', () => {
     assert.deepEqual(L.normalizarFiltros({}, '2026-10-06'), {
-      clienteId: null, obra: [], remito: '', desde: '2026-10-01', hasta: '2026-10-31',
+      clienteId: null, obra: [], material: [], remito: '', desde: '2026-10-01', hasta: '2026-10-31',
       tipos: ['cantera', 'viaje', 'contenedor', 'maquinaria'], estadoPago: 'todas',
     })
   })
   it('respeta valores válidos (tipos como string o array)', () => {
     const f = L.normalizarFiltros({ clienteId: '42', obra: 'colon 100', desde: '2026-01-01', hasta: '2026-03-31', tipos: 'viaje', estadoPago: 'pendientes' }, '2026-10-06')
-    assert.deepEqual(f, { clienteId: '42', obra: ['colon 100'], remito: '', desde: '2026-01-01', hasta: '2026-03-31', tipos: ['viaje'], estadoPago: 'pendientes' })
+    assert.deepEqual(f, { clienteId: '42', obra: ['colon 100'], material: [], remito: '', desde: '2026-01-01', hasta: '2026-03-31', tipos: ['viaje'], estadoPago: 'pendientes' })
     assert.deepEqual(L.normalizarFiltros({ tipos: ['cantera', 'maquinaria'] }, '2026-10-06').tipos, ['cantera', 'maquinaria'])
   })
   it('ignora valores manipulados y usa los defaults', () => {
     const f = L.normalizarFiltros({ clienteId: 'abc', desde: 'hola', hasta: '2026-13-45', tipos: ['xxx'], estadoPago: 'raro' }, '2026-10-06')
     assert.deepEqual(f, {
-      clienteId: null, obra: [], remito: '', desde: '2026-10-01', hasta: '2026-10-31',
+      clienteId: null, obra: [], material: [], remito: '', desde: '2026-10-01', hasta: '2026-10-31',
       tipos: ['cantera', 'viaje', 'contenedor', 'maquinaria'], estadoPago: 'todas',
     })
   })

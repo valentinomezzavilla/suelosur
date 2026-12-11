@@ -2,6 +2,7 @@
 const crypto = require('crypto')
 const { query, transaction } = require('../config/db')
 const { agruparObras, clavesObra, unirObras, movimientoDeObra } = require('../utils/obras')
+const { idsMaterial } = require('../utils/liquidaciones')
 const { hoyISO } = require('../utils/fecha')
 const { fechaDeOperacion } = require('../utils/fechaOperacion')
 const { imputar, porOperacion } = require('../utils/imputacion')
@@ -498,14 +499,35 @@ const ClientesModel = {
     return (await query(`SELECT id FROM op_encabezado WHERE id_cliente = ? AND nro_remito = ? AND estado <> 'anulado'`, [clienteId, Number(n)])).rows.map(r => r.id)
   },
 
-  // Operaciones que dejan pasar las obras elegidas Y el remito juntos (null = sin ningún filtro)
-  async opIdsFiltrados(clienteId, obra, remito) {
-    const porRemito = await this.opIdsDeRemito(clienteId, remito)
-    const porObra = obra ? obra.opIds : null
-    if (!porRemito) return porObra
-    if (!porObra) return porRemito
-    const deObra = new Set(porObra.map(String))
-    return porRemito.filter(id => deObra.has(String(id)))
+  // Ventas que llevan alguno de los materiales (ids de producto) elegidos: ids de operación.
+  // Con cliente, solo las suyas (anuladas incluidas, como en las obras: así no se pierden
+  // movimientos de la cuenta al filtrar). Sin materiales → null (sin filtro). Un material que
+  // no se vendió nunca da [] (ninguna operación), no "todas".
+  async opIdsDeMaterial(clienteId, materiales) {
+    const ids = idsMaterial(materiales)
+    if (!ids.length) return null
+    const params = [ids.map(Number)]
+    let delCliente = ''
+    if (clienteId) { delCliente = 'AND op.id_cliente = ?'; params.push(clienteId) }
+    return (await query(`
+      SELECT DISTINCT op.id
+      FROM op_detalle_material d JOIN op_encabezado op ON op.id = d.id_orden_pedido
+      WHERE d.id_producto = ANY(?::bigint[]) ${delCliente}
+    `, params)).rows.map(r => r.id)
+  },
+
+  // Operaciones que dejan pasar, juntos, las obras elegidas, el remito y los materiales
+  // (null = sin ningún filtro; [] = ninguna). Sin cliente solo valen los materiales.
+  async opIdsFiltrados(clienteId, obra, remito, materiales = []) {
+    const grupos = [
+      clienteId ? await this.opIdsDeRemito(clienteId, remito) : null,
+      obra ? obra.opIds : null,
+      await this.opIdsDeMaterial(clienteId, materiales),
+    ].filter(g => g !== null)
+    if (!grupos.length) return null
+    const [primero, ...resto] = grupos
+    const pasan = resto.map(g => new Set(g.map(String)))
+    return primero.filter(id => pasan.every(s => s.has(String(id))))
   },
 
   // Cliente y obras que se eligieron en un filtro (componente filtro_cliente_obra), listos

@@ -33,6 +33,15 @@ function rangoMes(hoy) {
   return { desde: `${a}-${mm}-01`, hasta: `${a}-${mm}-${String(ultimo).padStart(2, '0')}` }
 }
 
+// Materiales elegidos en un filtro (parámetro "material" de la URL, se puede repetir) → ids de
+// producto sin repetidos ni valores inválidos. Acepta un texto, una lista o el objeto que arma
+// el parser de la URL con muchos valores. Hasta 18 dígitos: más no entra en un BIGINT.
+function idsMaterial(valor) {
+  const lista = Array.isArray(valor) ? valor
+    : (valor && typeof valor === 'object' ? Object.values(valor) : [valor])
+  return [...new Set(lista.map(v => String(v ?? '').trim()).filter(v => /^\d{1,18}$/.test(v)))]
+}
+
 // Filtros de la URL → filtros limpios. Lo inválido se ignora (vale el default).
 function normalizarFiltros(q = {}, hoy) {
   const mes = rangoMes(hoy)
@@ -45,6 +54,7 @@ function normalizarFiltros(q = {}, hoy) {
   return {
     clienteId,
     obra,
+    material: idsMaterial(q.material),
     remito,
     desde: remito ? '2000-01-01' : (fechaValida(q.desde) ? q.desde : mes.desde),
     hasta: remito ? '2099-12-31' : (fechaValida(q.hasta) ? q.hasta : mes.hasta),
@@ -205,6 +215,6 @@ function diasEntre(desde, hasta) {
 
 module.exports = {
   TIPOS, ESTADOS, METODOS, METODOS_EN_CUENTA, METODOS_SIN_COBRO,
-  rangoMes, normalizarFiltros, tipoDeOperacion, estadoPago, repartirGrupos,
+  rangoMes, normalizarFiltros, idsMaterial, tipoDeOperacion, estadoPago, repartirGrupos,
   filtrarPorEstado, resumir, agruparPor, nroLiquidacion, diasEntre, saldoDelCliente,
 }

@@ -1,0 +1,19 @@
+<%#
+  Filtro por material (producto), con uno o varios: la misma lista de casillas que el filtro
+  de obras (partials/filtro_obras + js/filtroObra.js; la página tiene que cargar el script).
+  Envía "material" una vez por cada material marcado (su id); ninguno marcado = todos.
+  A diferencia de las obras, no depende del cliente: son los materiales que alguna vez se
+  vendieron. Filtra las ventas que llevan ese material (no los alquileres).
+  Locals:
+    materiales → [{ clave, nombre }] (ProductosModel.opcionesFiltro)
+    elegidos   → ids marcados (texto o lista)
+    clase / claseLabel → clases del contenedor y de la etiqueta
+%>
+<%- include('filtro_obras', {
+      obras: typeof materiales !== 'undefined' ? materiales : [],
+      elegidas: typeof elegidos !== 'undefined' ? elegidos : [],
+      campoFiltro: 'material', etiquetaFiltro: 'Material', todasFiltro: 'Todos los materiales',
+      pluralFiltro: 'materiales', idFiltro: 'filtroMaterial', ningunaFiltro: 'Ningún material coincide con la búsqueda.',
+      textoVacio: 'No hay materiales vendidos',
+      dinamico: false,
+      clase: typeof clase !== 'undefined' ? clase : '', claseLabel: typeof claseLabel !== 'undefined' ? claseLabel : 'form-label' }) %>

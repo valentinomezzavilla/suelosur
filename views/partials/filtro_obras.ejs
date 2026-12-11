@@ -9,6 +9,10 @@
                  (por defecto "El cliente no tiene obras cargadas")
     dinamico   → true: al elegir otro cliente en el buscador (js/buscarCliente.js) carga sus obras
     clase / claseLabel → clases del contenedor y de la etiqueta
+  Para filtrar por otra cosa con la misma lista de casillas (ver filtro_material.ejs), con
+  valores por defecto que dejan todo como Obra: campoFiltro (name de las casillas, 'obra'),
+  etiquetaFiltro ('Obra'), todasFiltro ('Todas las obras'), pluralFiltro ('obras'),
+  idFiltro ('filtroObra': id del botón; el panel es idFiltro + 'Panel'), ningunaFiltro (texto sin resultados).
 %>
 <%
   const _BUSCADOR_DESDE = 7
@@ -17,28 +21,34 @@
   // Una obra elegida que ya no está en el listado (p. ej. solo con operaciones anuladas) se
   // muestra igual, marcada: si no, el botón diría "Todas las obras" y la lista vendría filtrada
   const _obras = [..._base, ..._eleg.filter(c => !_base.some(o => o.clave === c)).map(c => ({ clave: c, nombre: c }))]
+  const _campo = typeof campoFiltro !== 'undefined' ? campoFiltro : 'obra'
+  const _etiqueta = typeof etiquetaFiltro !== 'undefined' ? etiquetaFiltro : 'Obra'
+  const _todas = typeof todasFiltro !== 'undefined' ? todasFiltro : 'Todas las obras'
+  const _plural = typeof pluralFiltro !== 'undefined' ? pluralFiltro : 'obras'
+  const _ninguna = typeof ningunaFiltro !== 'undefined' ? ningunaFiltro : 'Ninguna obra coincide con la búsqueda.'
+  const _id = typeof idFiltro !== 'undefined' ? idFiltro : 'filtroObra'
   const _vacio = typeof textoVacio !== 'undefined' && textoVacio ? textoVacio : 'El cliente no tiene obras cargadas'
   const _marcadas = _obras.filter(o => _eleg.includes(o.clave))
   const _texto = !_obras.length ? _vacio
-    : !_marcadas.length ? 'Todas las obras'
+    : !_marcadas.length ? _todas
     : _marcadas.length === 1 ? _marcadas[0].nombre
-    : `${_marcadas.length} obras: ${_marcadas.map(o => o.nombre).join(', ')}`
+    : `${_marcadas.length} ${_plural}: ${_marcadas.map(o => o.nombre).join(', ')}`
 %>
 <div class="<%= typeof clase !== 'undefined' ? clase : '' %>">
-  <label class="<%= typeof claseLabel !== 'undefined' ? claseLabel : 'form-label' %>" for="filtroObra">Obra</label>
-  <div class="filtro-obras" data-filtro-obras<%= typeof dinamico !== 'undefined' && dinamico ? ' data-dinamico' : '' %> data-buscador-desde="<%= _BUSCADOR_DESDE %>">
-    <button type="button" id="filtroObra" class="filtro-obras__boton" aria-expanded="false" aria-controls="filtroObraPanel"
+  <label class="<%= typeof claseLabel !== 'undefined' ? claseLabel : 'form-label' %>" for="<%= _id %>"><%= _etiqueta %></label>
+  <div class="filtro-obras" data-filtro-obras<%= typeof dinamico !== 'undefined' && dinamico ? ' data-dinamico' : '' %> data-buscador-desde="<%= _BUSCADOR_DESDE %>" data-todas="<%= _todas %>" data-plural="<%= _plural %>">
+    <button type="button" id="<%= _id %>" class="filtro-obras__boton" aria-expanded="false" aria-controls="<%= _id %>Panel"
             <%= _obras.length ? '' : 'disabled' %> <% if (_marcadas.length > 1) { %>title="<%= _marcadas.map(o => o.nombre).join(' · ') %>"<% } %>>
       <span class="filtro-obras__texto"><%= _texto %></span>
     </button>
-    <div class="filtro-obras__panel" id="filtroObraPanel" hidden>
-      <input type="search" class="form-control form-control-sm filtro-obras__buscar" placeholder="Buscar obra..." aria-label="Buscar obra" autocomplete="off" <%= _obras.length >= _BUSCADOR_DESDE ? '' : 'hidden' %>>
-      <div class="filtro-obras__lista" role="group" aria-label="Obras del cliente">
+    <div class="filtro-obras__panel" id="<%= _id %>Panel" hidden>
+      <input type="search" class="form-control form-control-sm filtro-obras__buscar" placeholder="Buscar <%= _etiqueta.toLowerCase() %>..." aria-label="Buscar <%= _etiqueta.toLowerCase() %>" autocomplete="off" <%= _obras.length >= _BUSCADOR_DESDE ? '' : 'hidden' %>>
+      <div class="filtro-obras__lista" role="group" aria-label="<%= _etiqueta === 'Obra' ? 'Obras del cliente' : _etiqueta %>">
         <% _obras.forEach(o => { %>
-        <label class="filtro-obras__opcion"><input type="checkbox" name="obra" value="<%= o.clave %>" <%= _eleg.includes(o.clave) ? 'checked' : '' %>><span><%= o.nombre %></span></label>
+        <label class="filtro-obras__opcion"><input type="checkbox" name="<%= _campo %>" value="<%= o.clave %>" <%= _eleg.includes(o.clave) ? 'checked' : '' %>><span><%= o.nombre %></span></label>
         <% }) %>
       </div>
-      <p class="filtro-obras__vacio" hidden>Ninguna obra coincide con la búsqueda.</p>
+      <p class="filtro-obras__vacio" hidden><%= _ninguna %></p>
       <div class="filtro-obras__pie">
         <span class="filtro-obras__cuenta" aria-live="polite"><%= _marcadas.length ? `${_marcadas.length} de ${_obras.length} marcada${_marcadas.length === 1 ? '' : 's'}` : 'Ninguna marcada: se ven todas' %></span>
         <button type="button" class="filtro-obras__limpiar" <%= _marcadas.length ? '' : 'disabled' %>>Desmarcar todas</button>

@@ -39,6 +39,19 @@ const ProductosModel = {
     `)).rows
   },
 
+  // Materiales para el filtro "Material" (Liquidaciones y Cuenta corriente): los que alguna
+  // vez se vendieron (activos o no, un producto dado de baja sigue en el historial) más los
+  // ya elegidos, para que no queden sin nombre. [{ clave: id, nombre }] por nombre.
+  async opcionesFiltro(elegidos = []) {
+    const ids = (elegidos || []).map(Number).filter(Number.isFinite)
+    const rows = (await query(`
+      SELECT p.id, p.nombre FROM productos p
+      WHERE p.id IN (SELECT d.id_producto FROM op_detalle_material d) OR p.id = ANY(?::bigint[])
+      ORDER BY p.nombre, p.id
+    `, [ids])).rows
+    return rows.map(r => ({ clave: String(r.id), nombre: r.nombre }))
+  },
+
   async obtener(id) {
     return (await query(`SELECT * FROM productos WHERE id = ?`, [id])).rows[0]
   },
