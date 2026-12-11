@@ -530,6 +530,15 @@ const ClientesModel = {
     return primero.filter(id => pasan.every(s => s.has(String(id))))
   },
 
+  // Suma el filtro de material a lo que devolvió seleccionFiltro: las operaciones que cumplen
+  // la obra elegida Y llevan alguno de los materiales (null = sin filtro; [] = ninguna).
+  // Sin materiales devuelve el opIds de la selección tal cual.
+  async opIdsConMaterial(sel, materiales) {
+    const ids = idsMaterial(materiales)
+    if (!ids.length) return sel.opIds
+    return this.opIdsFiltrados(sel.clienteSel ? sel.clienteSel.id : null, sel.obra, '', ids)
+  },
+
   // Cliente y obras que se eligieron en un filtro (componente filtro_cliente_obra), listos
   // para la pantalla y para filtrar: { clienteSel, obras, obra, opIds, claves }.
   //   clienteSel → { id, numero, nombreCompleto } (null si no hay cliente o no existe)

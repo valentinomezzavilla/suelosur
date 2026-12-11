@@ -10,7 +10,8 @@
       <%# Cliente (opcional) y sus obras: el mismo componente que Liquidaciones (js/buscarCliente.js + js/filtroObra.js) %>
       <div class="row g-2 align-items-end mb-2">
         <%- include('../../partials/filtro_cliente_obra', { clienteSel: null, obras: [], obraSel: [],
-              claseCliente: 'col-12 col-md-6', claseObra: 'col-12 col-md-6' }) %>
+              claseCliente: 'col-12 col-md-4', claseObra: 'col-12 col-md-4' }) %>
+        <%- include('../../partials/filtro_material', { materiales: locals.materiales || [], elegidos: filtros.material, clase: 'col-12 col-md-4' }) %>
       </div>
       <div class="row g-2 align-items-end">
         <div class="col-6 col-md-3">
@@ -26,7 +27,7 @@
           <button formaction="/ventas/libro/excel" class="btn btn-outline-secondary"><%- icon('download', { size: 15 }) %> Excel</button>
         </div>
       </div>
-      <p class="form-text mt-2">Sin fechas = histórico completo. Incluye ventas de material, alquileres de contenedor y de maquinaria (no anuladas).</p>
+      <p class="form-text mt-2">Sin fechas = histórico completo. Incluye ventas de material, alquileres de contenedor y de maquinaria (no anuladas). Con un material elegido salen solo los renglones de ese material (sin flete, IVA ni alquileres).</p>
     </form>
   </div>
 </div>

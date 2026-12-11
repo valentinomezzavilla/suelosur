@@ -7,6 +7,7 @@ const OperacionesModel  = require('../models/operaciones.model')
 const AsignacionesModel = require('../models/asignaciones.model')
 const { query }         = require('../config/db')
 const { resolverPeriodo, etiquetaPeriodo } = require('../utils/periodos')
+const { idsMaterial } = require('../utils/liquidaciones')
 const { textoDestino } = require('../utils/destino')
 const { leerRemito, opConRemito } = require('../utils/remito')
 const { hoyISO }        = require('../utils/fecha')
@@ -92,7 +93,11 @@ const VentasController = {
       const periodo = resolverPeriodo({ preset, desde: fechaDesde, hasta: fechaHasta, mes })
       const sel = await ClientesModel.seleccionFiltro(req.query.clienteId || id_cliente, req.query.obra)
 
-      const filtrosBase = { estado, id_cliente: sel.clienteSel ? sel.clienteSel.id : null, opIds: sel.opIds, q, fechaDesde: periodo.desde, fechaHasta: periodo.hasta }
+      // Material: las ventas que llevan alguno de los marcados, junto con la obra elegida
+      const material = idsMaterial(req.query.material)
+      const opIds = await ClientesModel.opIdsConMaterial(sel, material)
+
+      const filtrosBase = { estado, id_cliente: sel.clienteSel ? sel.clienteSel.id : null, opIds, q, fechaDesde: periodo.desde, fechaHasta: periodo.hasta }
       const paginacion = await VentasModel.listar({ ...filtrosBase, sort, dir, page: parseInt(page) || 1, limit: 20 })
       const resumen    = await VentasModel.contarPorEstado(filtrosBase)
       const metricas   = await VentasModel.resumen(filtrosBase)
@@ -104,10 +109,11 @@ const VentasController = {
         scripts: ['/js/buscarCliente.js', '/js/filtroObra.js', '/js/estadoPago.js', '/js/nroFactura.js'],
         clienteSel: sel.clienteSel,
         obras: sel.obras,
+        materiales: await require('../models/productos.model').opcionesFiltro(material),
         resumen,
         metricas,
         periodoLabel: etiquetaPeriodo(periodo),
-        filtros: { ...resto, clienteId: sel.clienteSel ? String(sel.clienteSel.id) : '', obra: sel.claves,
+        filtros: { ...resto, clienteId: sel.clienteSel ? String(sel.clienteSel.id) : '', obra: sel.claves, material,
           fechaDesde: periodo.desde || '', fechaHasta: periodo.hasta || '', preset: periodo.preset || '' },
       })
     } catch (err) {
@@ -607,7 +613,8 @@ const VentasController = {
 
   // ── Libro de ventas (reporte a nivel de renglón) ─────────────
   async libroForm(req, res) {
-    res.render('pages/ventas/libro', { titulo: 'Libro de ventas', filtros: req.query, scripts: ['/js/buscarCliente.js', '/js/filtroObra.js'] })
+    const materiales = await require('../models/productos.model').opcionesFiltro(idsMaterial(req.query.material))
+    res.render('pages/ventas/libro', { titulo: 'Libro de ventas', filtros: req.query, materiales, scripts: ['/js/buscarCliente.js', '/js/filtroObra.js'] })
   },
 
   async libroPDF(req, res) {
@@ -619,7 +626,10 @@ const VentasController = {
       const { desde, hasta, clienteId } = req.query
       // Las obras (una o varias) solo filtran si hay cliente: las obras se listan por cliente
       const obra = clienteId ? await ClientesModel.obrasElegidas(clienteId, req.query.obra) : null
-      const { filas, total } = await ReportesModel.libroVentas({ desde: desde || null, hasta: hasta || null, clienteId: clienteId || null, opIds: obra ? obra.opIds : null })
+      // Material: solo los renglones de esos materiales (ver ReportesModel.libroVentas)
+      const material = idsMaterial(req.query.material)
+      const materialNombres = await require('../models/productos.model').nombresDe(material)
+      const { filas, total } = await ReportesModel.libroVentas({ desde: desde || null, hasta: hasta || null, clienteId: clienteId || null, opIds: obra ? obra.opIds : null, materialIds: material })
       let clienteLabel = null
       if (clienteId) {
         const cli = await ClientesModel.obtener(clienteId)
@@ -628,6 +638,7 @@ const VentasController = {
       const periodoLabel = [desde && `desde ${fmtFecha(desde)}`, hasta && `hasta ${fmtFecha(hasta)}`].filter(Boolean).join(' ') || 'Histórico completo'
       return generarLibroVentasPDF(res, {
         filas, total, periodoLabel, clienteLabel, obraLabel: obra ? obra.nombre : null, obraEtiqueta: obra ? obra.etiqueta : null,
+        materialLabel: materialNombres.length ? materialNombres.join(', ') : null, materialEtiqueta: materialNombres.length > 1 ? 'Materiales' : 'Material',
         nombreArchivo: clienteId ? `libro-ventas-cliente-${clienteId}` : 'libro-ventas',
       })
     } catch (err) { console.error(err); req.flash('error', 'Error al generar el libro de ventas.'); res.redirect('/ventas/libro') }
@@ -640,7 +651,9 @@ const VentasController = {
       const { fmtFecha, hoyISO } = require('../utils/fecha')
       const { desde, hasta, clienteId } = req.query
       const obra = clienteId ? await require('../models/clientes.model').obrasElegidas(clienteId, req.query.obra) : null
-      const { filas, total } = await ReportesModel.libroVentas({ desde: desde || null, hasta: hasta || null, clienteId: clienteId || null, opIds: obra ? obra.opIds : null })
+      const material = idsMaterial(req.query.material)
+      const materialNombres = await require('../models/productos.model').nombresDe(material)
+      const { filas, total } = await ReportesModel.libroVentas({ desde: desde || null, hasta: hasta || null, clienteId: clienteId || null, opIds: obra ? obra.opIds : null, materialIds: material })
       // La columna Cliente solo tiene sentido si el libro mezcla varios clientes — si ya
       // está filtrado a uno, se repite igual en las 28 filas y no aporta nada.
       const columnas = [
@@ -656,7 +669,7 @@ const VentasController = {
       ]
       const filasX = filas.map(f => ({ ...f, fecha: fmtFecha(f.fecha) }))
       filasX.push({ material: 'TOTAL', importe: total })
-      return generarExcel(res, { titulo: obra ? `Libro de ventas — ${obra.etiqueta}: ${obra.nombre}` : 'Libro de ventas', columnas, filas: filasX, nombreArchivo: clienteId ? `libro-ventas-cliente-${clienteId}` : 'libro-ventas' })
+      return generarExcel(res, { titulo: ['Libro de ventas', obra && `${obra.etiqueta}: ${obra.nombre}`, materialNombres.length && `${materialNombres.length > 1 ? 'Materiales' : 'Material'}: ${materialNombres.join(', ')}`].filter(Boolean).join(' — '), columnas, filas: filasX, nombreArchivo: clienteId ? `libro-ventas-cliente-${clienteId}` : 'libro-ventas' })
     } catch (err) { console.error(err); req.flash('error', 'Error al generar el Excel.'); res.redirect('/ventas/libro') }
   },
 

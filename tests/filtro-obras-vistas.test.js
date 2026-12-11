@@ -72,7 +72,7 @@ describe('formularios con el filtro de obras', () => {
 
   it('Libro de ventas: usa el componente compartido de cliente y obras (no una copia a mano)', async () => {
     const html = await renderVista('pages/ventas/libro', { filtros: {} })
-    assert.match(html, /class="col-12 col-md-6 filtro-cliente position-relative"/)
+    assert.match(html, /class="col-12 col-md-4 filtro-cliente position-relative"/)
     assert.ok(html.includes('<input type="hidden" name="clienteId" id="inputClienteId" value="">'))
     assert.match(html, /data-filtro-obras data-dinamico/)
     assert.doesNotMatch(html, /Cliente \(opcional\)/)

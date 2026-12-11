@@ -9,11 +9,11 @@
   const f = filtros
 
   // Helper: link de pestaña por estado (preserva búsqueda/cliente/obras/período)
-  const tabHref = (key) => '/ventas?' + consulta({ estado: key, clienteId: f.clienteId, obra: f.obra, q: f.q,
+  const tabHref = (key) => '/ventas?' + consulta({ estado: key, clienteId: f.clienteId, obra: f.obra, material: f.material, q: f.q,
     preset: f.preset, fechaDesde: f.fechaDesde, fechaHasta: f.fechaHasta, mes: f.mes })
 
   // Helper: chips de período (preserva estado/cliente/obras/q)
-  const presetHref = (p) => '/ventas?' + consulta({ preset: p, estado: f.estado, clienteId: f.clienteId, obra: f.obra, q: f.q })
+  const presetHref = (p) => '/ventas?' + consulta({ preset: p, estado: f.estado, clienteId: f.clienteId, obra: f.obra, material: f.material, q: f.q })
   const money = (n) => '$' + Number(n || 0).toLocaleString('es-AR')
   const tipoOperacion = (op) => op.modalidad === 'flete' ? 'Viaje' : 'Cantera'
   const met = metricas || { total: 0, count: 0 }
@@ -23,7 +23,7 @@
     const activo  = filtros.sort === col
     const nextDir = (activo && filtros.dir === 'asc') ? 'desc' : 'asc'
     const arrow   = activo ? (filtros.dir === 'asc' ? ' ▲' : ' ▼') : ''
-    const href = '/ventas?' + consulta({ estado: f.estado, clienteId: f.clienteId, obra: f.obra, q: f.q, sort: col, dir: nextDir,
+    const href = '/ventas?' + consulta({ estado: f.estado, clienteId: f.clienteId, obra: f.obra, material: f.material, q: f.q, sort: col, dir: nextDir,
       preset: f.preset, fechaDesde: f.fechaDesde, fechaHasta: f.fechaHasta, mes: f.mes })
     return `<a href="${href}" class="th-sort${activo ? ' is-active' : ''}">${label}${arrow}</a>`
   }
@@ -88,14 +88,15 @@
     <% if (filtros.sort)   { %><input type="hidden" name="sort"   value="<%= filtros.sort %>"><% } %>
     <% if (filtros.dir)    { %><input type="hidden" name="dir"    value="<%= filtros.dir %>"><% } %>
     <div class="row g-2 align-items-end">
-      <div class="col-12 col-md-4">
+      <div class="col-12 col-md-3">
         <label class="form-label">Buscar</label>
         <input type="text" name="q" value="<%= filtros.q || '' %>" class="form-control form-control-sm"
                placeholder="N° de OP, remito, cliente, N° de factura...">
       </div>
       <%# Mismo filtro de cliente y obras que Liquidaciones (js/buscarCliente.js + js/filtroObra.js) %>
       <%- include('../../partials/filtro_cliente_obra', { clienteSel, obras, obraSel: filtros.obra,
-            claseCliente: 'col-12 col-md-4', claseObra: 'col-12 col-md-4', claseInput: 'form-control form-control-sm' }) %>
+            claseCliente: 'col-12 col-md-3', claseObra: 'col-12 col-md-3', claseInput: 'form-control form-control-sm' }) %>
+      <%- include('../../partials/filtro_material', { materiales: locals.materiales || [], elegidos: filtros.material, clase: 'col-12 col-md-3', claseLabel: 'form-label' }) %>
     </div>
     <div class="row g-2 align-items-end mt-1">
       <div class="col-6 col-md-2">

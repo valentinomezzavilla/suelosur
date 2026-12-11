@@ -39,6 +39,12 @@
       <%- include('../../partials/filtro_obras', { obras, clase: 'form-group', claseLabel: '' }) %>
     </div>
 
+    <div class="form-section">
+      <h3 class="form-section__title">Material</h3>
+      <p class="form-hint">Podés marcar varios; sin marcar ninguno se incluyen todos. Con un material elegido el reporte lista solo los renglones de ese material (sin flete, IVA ni alquileres).</p>
+      <%- include('../../partials/filtro_material', { materiales: locals.materiales || [], elegidos: [], clase: 'form-group', claseLabel: '' }) %>
+    </div>
+
     <div class="config-actions">
       <button type="submit" formaction="/ventas/libro/pdf" formtarget="_blank" class="btn-primary"><%- icon('fileText', { size: 15 }) %> Generar reporte PDF</button>
       <button type="submit" formaction="/ventas/libro/excel" class="btn-secondary"><%- icon('download', { size: 15 }) %> Excel</button>

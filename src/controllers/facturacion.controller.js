@@ -6,6 +6,7 @@ const Afip              = require('../services/afip.service')
 const { registrarAuditoria } = require('../utils/auditoria')
 const { fmtFecha } = require('../utils/fecha')
 const { clavesObra } = require('../utils/obras')
+const { idsMaterial } = require('../utils/liquidaciones')
 const { generarFacturacionPDF } = require('../utils/pdfFacturacion')
 
 const ENTIDAD = 'operacion'
@@ -56,6 +57,7 @@ const leerFiltros = (q) => {
     q:     q.q || '',
     clienteId,
     obra:  clienteId ? clavesObra(q.obra) : [],   // una o varias obras del cliente
+    material: idsMaterial(q.material),            // uno o varios materiales (ids de producto)
     tipo:  FacturacionModel.TIPOS[q.tipo] ? q.tipo : '',
     desde: q.desde || '',
     hasta: q.hasta || '',
@@ -68,7 +70,8 @@ const leerFiltros = (q) => {
 async function filtroCliente(filtros) {
   const sel = await ClientesModel.seleccionFiltro(filtros.clienteId, filtros.obra)
   if (!sel.clienteSel) { filtros.clienteId = ''; filtros.obra = [] }
-  return sel
+  // Las operaciones de la obra elegida que además llevan alguno de los materiales
+  return { ...sel, opIds: await ClientesModel.opIdsConMaterial(sel, filtros.material) }
 }
 
 const mensajeError = (err, porDefecto) => {
@@ -121,6 +124,7 @@ module.exports = {
       const filtros = leerFiltros(req.query)
       const cfg     = await ConfigFacturacion.obtener()
       const { clienteSel, obras, opIds } = await filtroCliente(filtros)
+      const materiales = await require('../models/productos.model').opcionesFiltro(filtros.material)
       const rows    = await FacturacionModel.todos()
       // Los KPIs y el gráfico mezclan pendientes y facturadas: cada grupo se filtra con su regla
       // (las pendientes por fecha de emisión, las facturadas por fecha de factura)
@@ -131,7 +135,7 @@ module.exports = {
       const lista   = FacturacionModel.filtrar(rows, { estado: tab, ...filtros, opIds })
       res.render('pages/facturacion/index', {
         titulo: 'Facturación',
-        tab, filtros, lista, resumen, clienteSel, obras,
+        tab, filtros, lista, resumen, clienteSel, obras, materiales,
         tipos: FacturacionModel.TIPOS,
         condiciones: FacturacionModel.CONDICIONES_IVA,
         alicuotas: FacturacionModel.ALICUOTAS,
@@ -338,9 +342,11 @@ module.exports = {
       const filtros = leerFiltros(req.query)
       const { clienteSel, opIds, obra } = await filtroCliente(filtros)
       const lista = FacturacionModel.filtrar(await FacturacionModel.todos(), { estado: tab, ...filtros, opIds })
+      const matNombres = await require('../models/productos.model').nombresDe(filtros.material)
       const esFact = tab === 'facturado'
       const titulo = (esFact ? 'Operaciones facturadas' : 'Operaciones pendientes de facturar')
         + (clienteSel ? ` — ${clienteSel.nombreCompleto}${obra ? ' · ' + obra.nombre : ''}` : '')
+        + (matNombres.length ? ` · ${matNombres.length > 1 ? 'Materiales' : 'Material'}: ${matNombres.join(', ')}` : '')
       const estadoFact = (r) => r.requiereNC ? 'Anulada — requiere NC' : (r.nc_numero ? `Anulada — NC ${r.nc_numero}` : 'Vigente')
 
       const columnas = esFact

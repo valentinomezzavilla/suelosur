@@ -18,7 +18,11 @@ const { SQL_FECHA_OPERACION: FECHA } = require('../utils/fechaOperacion')
 const ReportesModel = {
 
   // opIds: solo esas operaciones (filtro por obras, ver ClientesModel.obrasElegidas)
-  async libroVentas({ desde, hasta, clienteId, opIds } = {}) {
+  // materialIds: ids de producto. Es un reporte por renglón, así que salen solo los renglones
+  // de esos materiales; el flete, los ajustes, el IVA y los alquileres no son material y no
+  // entran (el total es el de esos materiales).
+  async libroVentas({ desde, hasta, clienteId, opIds, materialIds = [] } = {}) {
+    const soloMateriales = materialIds.length > 0
     const cond = [`op.estado <> 'anulado'`]
     const params = []
     if (clienteId) { cond.push('op.id_cliente = ?'); params.push(clienteId) }
@@ -38,12 +42,12 @@ const ReportesModel = {
       JOIN op_encabezado op ON op.id = d.id_orden_pedido
       JOIN productos p      ON p.id = d.id_producto
       LEFT JOIN clientes c  ON c.id = op.id_cliente
-      WHERE ${where} AND op.tipo_op = 'M'
-    `, params)).rows
+      WHERE ${where} AND op.tipo_op = 'M'${soloMateriales ? ' AND d.id_producto = ANY(?::bigint[])' : ''}
+    `, soloMateriales ? [...params, materialIds.map(Number)] : params)).rows
 
     // ── Flete y ajuste del total pactado (el detalle solo tiene productos) ──
     const extras = []
-    const ventas = (await query(`
+    const ventas = soloMateriales ? [] : (await query(`
       SELECT ${FECHA} AS fecha, op.nro_remito, op.nro_op, op.obra, op.precio_flete, op.monto_total,
              COALESCE(NULLIF(TRIM(COALESCE(c.nombre, '') || ' ' || COALESCE(c.apellido, '')), ''), 'Particular') AS cliente,
              (SELECT COALESCE(SUM(d.cantidad_pedida * d.precio_unitario), 0)
@@ -60,7 +64,7 @@ const ReportesModel = {
     })
 
     // ── Alquileres de contenedor ─────────────────────────────────
-    const contenedores = (await query(`
+    const contenedores = soloMateriales ? [] : (await query(`
       SELECT ${FECHA} AS fecha, op.nro_remito, op.nro_op, op.obra,
              COALESCE(NULLIF(TRIM(COALESCE(c.nombre, '') || ' ' || COALESCE(c.apellido, '')), ''), 'Particular') AS cliente,
              'Contenedor' AS material, '' AS unidad,
@@ -72,7 +76,7 @@ const ReportesModel = {
     `, params)).rows
 
     // ── Alquileres de maquinaria ─────────────────────────────────
-    const maquinaria = (await query(`
+    const maquinaria = soloMateriales ? [] : (await query(`
       SELECT ${FECHA} AS fecha, op.nro_remito, op.nro_op, op.obra,
              COALESCE(NULLIF(TRIM(COALESCE(c.nombre, '') || ' ' || COALESCE(c.apellido, '')), ''), 'Particular') AS cliente,
              COALESCE(m.nombre, 'Maquinaria') AS material, 'h' AS unidad,
@@ -85,7 +89,7 @@ const ReportesModel = {
     `, params)).rows
 
     // ── IVA de las operaciones para facturar (se suma al neto: es parte de lo que se cobra) ──
-    const conIva = (await query(`
+    const conIva = soloMateriales ? [] : (await query(`
       SELECT ${FECHA} AS fecha, op.nro_remito, op.nro_op, op.obra, op.iva_alicuota,
              COALESCE(NULLIF(TRIM(COALESCE(c.nombre, '') || ' ' || COALESCE(c.apellido, '')), ''), 'Particular') AS cliente,
              CASE op.tipo_op

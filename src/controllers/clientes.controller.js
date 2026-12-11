@@ -450,6 +450,7 @@ const ClientesController = {
         titulo: `Reporte — ${ClientesModel.nombreCompleto(cliente)}`,
         cliente,
         obras: await ClientesModel.obras(cliente.id),
+        materiales: await require('../models/productos.model').opcionesFiltro([]),
         filtros: { fechaDesde: '', fechaHasta: '', tipo: 'todos', incluir: ['transacciones','movimientos'] },
         scripts: ['/js/filtroObra.js'],
       })

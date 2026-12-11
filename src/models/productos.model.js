@@ -52,6 +52,13 @@ const ProductosModel = {
     return rows.map(r => ({ clave: String(r.id), nombre: r.nombre }))
   },
 
+  // Nombres de los materiales elegidos en un filtro (para títulos de PDF / Excel).
+  async nombresDe(ids = []) {
+    const lista = (ids || []).map(Number).filter(Number.isFinite)
+    if (!lista.length) return []
+    return (await query(`SELECT nombre FROM productos WHERE id = ANY(?::bigint[]) ORDER BY nombre`, [lista])).rows.map(r => r.nombre)
+  },
+
   async obtener(id) {
     return (await query(`SELECT * FROM productos WHERE id = ?`, [id])).rows[0]
   },

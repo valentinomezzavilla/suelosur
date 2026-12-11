@@ -18,8 +18,8 @@
     return p.toString()
   }
   const qsExport = qsDe({ tab, ...filtros })
-  // Las pestañas conservan el cliente y las obras elegidas
-  const qsCliente = qsDe({ clienteId: filtros.clienteId, obra: filtros.obra })
+  // Las pestañas conservan el cliente, las obras y los materiales elegidos
+  const qsCliente = qsDe({ clienteId: filtros.clienteId, obra: filtros.obra, material: filtros.material })
   const urlTab = (t) => `/facturacion?tab=${t}${qsCliente ? '&' + qsCliente : ''}`
 %>
 
@@ -170,6 +170,7 @@
   <%- include('../../partials/filtro_cliente_obra', { clienteSel, obras, obraSel: filtros.obra,
         claseCliente: 'filtro-group fact-filtro-cliente', claseObra: 'filtro-group fact-filtro-obra',
         claseInput: '', claseLabel: '' }) %>
+  <%- include('../../partials/filtro_material', { materiales: locals.materiales || [], elegidos: filtros.material, clase: 'filtro-group fact-filtro-obra', claseLabel: '' }) %>
   <div class="filtro-group fact-filtro-q">
     <label for="fq">Buscar</label>
     <input id="fq" type="text" name="q" value="<%= filtros.q %>" placeholder="N° de OP, CUIT, N° de factura<%= esFact ? ' o CAE' : '' %>">
