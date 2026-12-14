@@ -1,5 +1,5 @@
 <%#
-  Landing pública de Suelosur (/). Presenta la empresa y sus servicios.
+  Landing pública de Suelosur (/). Presenta la empresa y sus servicios y lleva al pedido de presupuesto.
   Los datos de contacto salen de src/config/empresa.js (variables EMPRESA_*): los que no estén cargados no se muestran.
 %>
 <%
@@ -10,17 +10,102 @@
                  : e.telefono    ? { href: 'tel:' + e.telefono.replace(/[^\d+]/g, ''), externo: false }
                  :                 { href: '#contacto', externo: false }
   const ext = (c) => c.externo ? ' target="_blank" rel="noopener"' : ''
-  const sistema = user ? { href: '/inicio', texto: 'Ir al sistema' } : { href: '/auth/login', texto: 'Ingresar' }
+  const sistema = user ? { href: '/inicio', texto: 'Ir al sistema' } : { href: '/auth/login', texto: 'Ingresar al sistema' }
   const iconoWhatsapp = '<svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35zM12.05 21.5h-.01a9.43 9.43 0 0 1-4.8-1.32l-.35-.2-3.57.93.95-3.48-.22-.36a9.4 9.4 0 0 1-1.44-5.02c0-5.2 4.24-9.44 9.45-9.44 2.52 0 4.89.99 6.67 2.77a9.37 9.37 0 0 1 2.76 6.68c0 5.2-4.24 9.44-9.44 9.44zm8.03-17.47A11.27 11.27 0 0 0 12.05.7C5.79.7.7 5.79.7 12.05c0 2 .52 3.95 1.52 5.67L.6 23.3l5.7-1.5a11.33 11.33 0 0 0 5.74 1.47h.01c6.26 0 11.35-5.09 11.35-11.35 0-3.03-1.18-5.88-3.32-8.02z"/></svg>'
+
+  // Materiales del corte: de arriba (superficie) hacia abajo. `prof` es la convención del dibujo, no una medida real.
+  const materiales = [
+    { id: 'tosca',         nombre: 'Tosca',          uso: 'Rellenos, nivelación y caminos',    prof: '0,00 a 0,50' },
+    { id: 'arena-fina',    nombre: 'Arena fina',     uso: 'Revoques y terminaciones',          prof: '0,50 a 1,10' },
+    { id: 'arena-gruesa',  nombre: 'Arena gruesa',   uso: 'Hormigón, mezclas y contrapisos',   prof: '1,10 a 1,80' },
+    { id: 'piedra-partida',nombre: 'Piedra partida', uso: 'Hormigón estructural y bases',      prof: '1,80 a 2,70' },
+    { id: 'piedra-bola',   nombre: 'Piedra bola',    uso: 'Drenajes y cimientos',              prof: '2,70 a 3,50' },
+    { id: 'canto-rodado',  nombre: 'Canto rodado',   uso: 'Hormigón, drenajes y paisajismo',   prof: '3,50 a 4,40' },
+  ]
+
+  // Texturas del corte: generadas con una semilla fija, así la página sale igual cada vez.
+  const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647
+  const arena = (seed, n, rMin, rMax, T) => {
+    const r = rng(seed); let s = ''
+    for (let i = 0; i < n; i++) {
+      const oscuro = r() > 0.5
+      s += '<circle cx="' + (r() * T).toFixed(1) + '" cy="' + (r() * T).toFixed(1) + '" r="' + (rMin + r() * (rMax - rMin)).toFixed(2) +
+           '" fill="' + (oscuro ? 'rgba(70,40,10,.5)' : 'rgba(255,246,215,.6)') + '"/>'
+    }
+    return s
+  }
+  const tosca = (seed, T) => {
+    const r = rng(seed); let s = ''
+    for (let i = 0; i < 26; i++) {
+      const x = r() * (T - 14), y = r() * (T - 8)
+      s += '<path d="M' + x.toFixed(1) + ' ' + (y + 6).toFixed(1) + 'l' + (6 + r() * 6).toFixed(1) + ' -' + (5 + r() * 3).toFixed(1) + '" stroke="rgba(90,35,5,.4)" stroke-width="1.1" stroke-linecap="round" fill="none"/>'
+    }
+    for (let i = 0; i < 40; i++) s += '<circle cx="' + (r() * T).toFixed(1) + '" cy="' + (r() * T).toFixed(1) + '" r="' + (0.5 + r() * 0.9).toFixed(2) + '" fill="rgba(255,225,190,.5)"/>'
+    return s
+  }
+  // Piedras rellenas y con volumen (sombra, medio tono y luz), no contornos
+  const piedras = (seed, n, tipo, T) => {
+    const r = rng(seed); let s = ''
+    const pts = []
+    for (let i = 0; i < n; i++) {
+      const rad = tipo === 'bola' ? 9 + r() * 20 : tipo === 'canto' ? 5 + r() * 12 : 6 + r() * 17
+      const cx = rad + 2 + r() * (T - 2 * rad - 4), cy = rad + 2 + r() * (T - 2 * rad - 4)
+      if (tipo === 'partida') {
+        const k = 5 + Math.floor(r() * 3), a0 = r() * 6.28, v = []
+        for (let j = 0; j < k; j++) {
+          const a = a0 + j * 6.2832 / k + (r() - 0.5) * 0.7, rr = rad * (0.62 + r() * 0.45)
+          v.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr])
+        }
+        const f = (q) => q.map((c, j) => (j ? 'L' : 'M') + c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('') + 'Z'
+        const tono = r()
+        s += '<path d="' + f(v) + '" fill="rgba(0,0,0,' + (0.16 + tono * 0.2).toFixed(2) + ')"/>'
+        // cara iluminada: del centro hacia los vértices de arriba-izquierda
+        const luz = v.filter((c) => (c[0] - cx) + (c[1] - cy) < rad * 0.2)
+        if (luz.length > 1) s += '<path d="' + f([[cx, cy]].concat(luz)) + '" fill="rgba(255,255,255,' + (0.10 + r() * 0.1).toFixed(2) + ')"/>'
+        s += '<path d="' + f(v) + '" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1" stroke-linejoin="round"/>'
+      } else {
+        const ry = tipo === 'bola' ? rad : rad * (0.62 + r() * 0.2)
+        const rot = Math.round(r() * 180)
+        const claro = tipo === 'canto' && r() > 0.62
+        s += '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="' + rad.toFixed(1) + '" ry="' + ry.toFixed(1) +
+             '" transform="rotate(' + rot + ' ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ')" fill="url(#' + (claro ? 'g-claro' : 'g-piedra') + ')"/>'
+      }
+    }
+    return s
+  }
 %>
 
+<svg class="landing-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="landing-grano" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 -.25"/>
+    </filter>
+    <pattern id="t-tosca" width="96" height="96" patternUnits="userSpaceOnUse"><%- tosca(11, 96) %></pattern>
+    <pattern id="t-arena-fina" width="96" height="96" patternUnits="userSpaceOnUse"><%- arena(23, 150, 0.5, 1.1, 96) %></pattern>
+    <pattern id="t-arena-gruesa" width="96" height="96" patternUnits="userSpaceOnUse"><%- arena(37, 90, 0.9, 2.1, 96) %></pattern>
+    <radialGradient id="g-piedra" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>
+    <radialGradient id="g-claro" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f1e4d2" stop-opacity=".95"/><stop offset=".6" stop-color="#cdb59a" stop-opacity=".9"/><stop offset="1" stop-color="#8d7360" stop-opacity=".95"/></radialGradient>
+    <pattern id="t-piedra-partida" width="260" height="260" patternUnits="userSpaceOnUse"><%- piedras(5, 44, 'partida', 260) %></pattern>
+    <pattern id="t-piedra-bola" width="300" height="300" patternUnits="userSpaceOnUse"><%- piedras(9, 26, 'bola', 300) %></pattern>
+    <pattern id="t-canto-rodado" width="240" height="240" patternUnits="userSpaceOnUse"><%- piedras(13, 56, 'canto', 240) %></pattern>
+  </defs>
+</svg>
+
 <a class="landing-skip" href="#contenido">Saltar al contenido</a>
+
+<%# Margen graduado del plano: la cota de profundidad acompaña el scroll %>
+<div class="landing-rail" aria-hidden="true">
+  <div class="landing-rail-mark" id="landing-cota-rail"><span>0,00 m</span></div>
+</div>
+
+<div class="landing-sheet">
 
 <header class="landing-header" id="arriba">
   <div class="landing-wrap landing-header-inner">
     <a href="/" class="landing-brand" aria-label="Suelosur, inicio">
-      <img src="/img/logo.png" alt="" width="40" height="40">
-      <span class="landing-brand-text">Suelo<span>sur</span></span>
+      <span class="landing-brand-logo"><img src="/img/logo.png" alt="" width="40" height="40"></span>
+      <span class="landing-brand-text">Suelosur</span>
     </a>
     <nav class="landing-nav" aria-label="Secciones">
       <a href="#servicios">Servicios</a>
@@ -28,32 +113,24 @@
       <a href="#como-trabajamos">Cómo trabajamos</a>
       <a href="#contacto">Contacto</a>
     </nav>
-    <div class="landing-header-actions">
-      <a href="<%= sistema.href %>" class="landing-btn landing-btn-ghost"><%- icon('user', { size: 16 }) %><span><%= sistema.texto %></span></a>
-      <a href="<%= contacto.href %>" class="landing-btn landing-btn-primary landing-hide-sm"<%- ext(contacto) %>>Pedir presupuesto</a>
-    </div>
+    <a href="<%= contacto.href %>" class="landing-btn landing-btn-ink landing-header-cta"<%- ext(contacto) %>>Pedir presupuesto</a>
   </div>
 </header>
 
 <main id="contenido">
 
-  <%# ── Hero ───────────────────────────────────────────────── %>
-  <section class="landing-hero">
+  <%# ── Planta: campo naranja con curvas de nivel ─────────────── %>
+  <section class="landing-hero" id="planta">
+    <canvas class="landing-contours" id="landing-contours" aria-hidden="true"></canvas>
+    <div class="landing-cota-readout" id="landing-cota-readout" aria-hidden="true"><span>+0,00 m</span></div>
+
     <div class="landing-wrap landing-hero-inner">
       <div class="landing-hero-copy">
-        <p class="landing-eyebrow">Áridos · Contenedores · Movimiento de suelo</p>
-        <h1 class="landing-title">Todo lo que tu obra necesita, <span>desde el suelo</span>.</h1>
+        <h1 class="landing-title"><span>Todo lo que tu obra necesita,</span> <span class="landing-title-2">desde el suelo.</span></h1>
         <p class="landing-lead">
-          En Suelosur abastecemos obras, empresas constructoras y particulares: vendemos áridos con entrega en obra,
-          alquilamos contenedores y maquinaria, y hacemos el movimiento de suelo para que tu proyecto arranque bien.
+          Vendemos áridos con entrega en obra, alquilamos contenedores y maquinaria, y hacemos el movimiento de suelo
+          para que tu proyecto arranque bien.
         </p>
-        <div class="landing-hero-ctas">
-          <a href="<%= contacto.href %>" class="landing-btn landing-btn-primary landing-btn-lg"<%- ext(contacto) %>>
-            <% if (e.whatsappUrl) { %><%- iconoWhatsapp %><% } %>
-            <span>Pedir presupuesto</span>
-          </a>
-          <a href="#servicios" class="landing-btn landing-btn-light landing-btn-lg">Ver servicios <%- icon('arrowDown', { size: 16 }) %></a>
-        </div>
         <ul class="landing-hero-facts">
           <li><%- icon('truck', { size: 18 }) %> Flota propia</li>
           <li><%- icon('mapPin', { size: 18 }) %> Entrega en obra</li>
@@ -61,208 +138,290 @@
         </ul>
       </div>
 
-      <div class="landing-hero-art" aria-hidden="true">
-        <div class="landing-strata">
-          <div class="landing-strata-sky">
-            <img src="/img/logo.png" alt="" width="96" height="96">
-          </div>
-          <div class="landing-strata-layer l1"><span>Tosca</span></div>
-          <div class="landing-strata-layer l2"><span>Arena</span></div>
-          <div class="landing-strata-layer l3"><span>Piedra partida</span></div>
-          <div class="landing-strata-layer l4"><span>Canto rodado</span></div>
+      <%# Cajetín del plano: calcula el volumen y arma el pedido por mensaje %>
+      <form class="landing-cajetin" id="presupuesto" method="get" action="#presupuesto" data-wa="<%= e.whatsapp || '' %>" data-email="<%= e.email || '' %>">
+        <h2 class="landing-cajetin-title">Calculá tu volumen</h2>
+        <label class="landing-field landing-field-wide">
+          <span>Material</span>
+          <select name="material" id="cx-material">
+            <% materiales.forEach((m) => { %><option value="<%= m.nombre %>"><%= m.nombre %></option><% }) %>
+          </select>
+        </label>
+        <div class="landing-cajetin-dims">
+          <label class="landing-field"><span>Largo (m)</span><input name="largo" id="cx-largo" type="text" inputmode="decimal" value="10" autocomplete="off"></label>
+          <label class="landing-field"><span>Ancho (m)</span><input name="ancho" id="cx-ancho" type="text" inputmode="decimal" value="6" autocomplete="off"></label>
+          <label class="landing-field"><span>Espesor (cm)</span><input name="espesor" id="cx-espesor" type="text" inputmode="decimal" value="15" autocomplete="off"></label>
         </div>
-      </div>
+        <div class="landing-cajetin-result">
+          <span class="landing-cajetin-label">Volumen</span>
+          <output id="cx-volumen" for="cx-largo cx-ancho cx-espesor" aria-live="polite">9,0 m³</output>
+        </div>
+        <a href="<%= contacto.href %>" class="landing-btn landing-btn-ink landing-btn-lg landing-cajetin-btn" id="cx-pedir"<%- ext(contacto) %>>
+          <% if (e.whatsappUrl) { %><%- iconoWhatsapp %><% } %>
+          <span>Pedir presupuesto</span>
+        </a>
+        <p class="landing-cajetin-note">Cálculo orientativo. El precio y la fecha de entrega los confirmamos por mensaje.</p>
+      </form>
     </div>
+
+    <svg class="landing-scale" width="150" height="34" viewBox="0 0 150 34" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M2 14h146M2 8v12M50 8v12M98 8v12M146 8v12"/>
+      </g>
+      <rect x="2" y="12" width="48" height="4" fill="currentColor"/>
+      <rect x="98" y="12" width="48" height="4" fill="currentColor"/>
+      <g fill="currentColor" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="500">
+        <text x="0" y="32">0</text><text x="44" y="32">5</text><text x="90" y="32">10 m</text>
+      </g>
+    </svg>
   </section>
 
-  <%# ── Servicios ──────────────────────────────────────────── %>
-  <section class="landing-section" id="servicios">
+  <%# ── Referencias: los cuatro servicios como leyenda de plano ── %>
+  <section class="landing-section landing-paper" id="servicios">
     <div class="landing-wrap">
       <div class="landing-section-head">
-        <p class="landing-eyebrow">Servicios</p>
         <h2>Un solo proveedor para toda la obra</h2>
         <p>Coordinamos materiales, equipos y logística para que no tengas que llamar a cinco empresas distintas.</p>
       </div>
 
-      <div class="landing-services">
-        <article class="landing-service">
-          <div class="landing-service-icon"><%- icon('layers', { size: 26 }) %></div>
+      <ul class="landing-legend">
+        <li class="landing-legend-row">
+          <svg class="landing-symbol" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+              <ellipse cx="48" cy="50" rx="40" ry="29" transform="rotate(-10 48 50)"/>
+              <ellipse cx="48" cy="50" rx="28" ry="19" transform="rotate(-10 48 50)"/>
+              <ellipse cx="48" cy="50" rx="15" ry="9" transform="rotate(-10 48 50)"/>
+            </g>
+            <g fill="currentColor"><circle cx="48" cy="50" r="2"/><circle cx="30" cy="62" r="1.4"/><circle cx="66" cy="38" r="1.4"/><circle cx="62" cy="62" r="1.4"/><circle cx="34" cy="40" r="1.4"/><circle cx="76" cy="54" r="1.4"/></g>
+          </svg>
           <h3>Venta de áridos</h3>
           <p>Arena, piedra, canto rodado y tosca por metro cúbico. Retirás en cantera o te lo llevamos a la obra con nuestros camiones.</p>
           <ul>
-            <li><%- icon('check', { size: 15 }) %> Retiro en cantera o entrega con viaje</li>
-            <li><%- icon('check', { size: 15 }) %> Cargas para obras chicas y grandes</li>
+            <li>Retiro en cantera o entrega con viaje</li>
+            <li>Cargas para obras chicas y grandes</li>
           </ul>
-        </article>
+        </li>
 
-        <article class="landing-service">
-          <div class="landing-service-icon"><%- icon('box', { size: 26 }) %></div>
+        <li class="landing-legend-row">
+          <svg class="landing-symbol" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+              <rect x="6" y="26" width="84" height="38"/>
+              <path d="M14 31v28M22 31v28M30 31v28M38 31v28M46 31v28M54 31v28M62 31v28M70 31v28M78 31v28"/>
+              <path d="M6 78h84M6 73v10M90 73v10"/>
+            </g>
+          </svg>
           <h3>Alquiler de contenedores</h3>
           <p>Contenedores para escombros y residuos de obra. Lo colocamos donde lo necesitás y lo retiramos cuando está lleno.</p>
           <ul>
-            <li><%- icon('check', { size: 15 }) %> Colocación y retiro coordinados</li>
-            <li><%- icon('check', { size: 15 }) %> Recambio para obras en curso</li>
+            <li>Colocación y retiro coordinados</li>
+            <li>Recambio para obras en curso</li>
           </ul>
-        </article>
+        </li>
 
-        <article class="landing-service">
-          <div class="landing-service-icon"><%- icon('tool', { size: 26 }) %></div>
+        <li class="landing-legend-row">
+          <svg class="landing-symbol" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+              <rect x="31" y="34" width="34" height="50" rx="2"/>
+              <rect x="37" y="48" width="22" height="22"/>
+              <rect x="21" y="38" width="9" height="16"/><rect x="21" y="64" width="9" height="16"/>
+              <rect x="66" y="38" width="9" height="16"/><rect x="66" y="64" width="9" height="16"/>
+              <path d="M37 34V18M59 34V18"/>
+              <path d="M20 8h56l-4 10H24z"/>
+            </g>
+          </svg>
           <h3>Alquiler de maquinaria</h3>
           <p>Minicargadoras tipo Bobcat para limpieza de terreno, carga, nivelación y trabajos en espacios reducidos.</p>
           <ul>
-            <li><%- icon('check', { size: 15 }) %> Ideal para espacios reducidos</li>
-            <li><%- icon('check', { size: 15 }) %> Equipos con mantenimiento al día</li>
+            <li>Ideal para espacios reducidos</li>
+            <li>Equipos con mantenimiento al día</li>
           </ul>
-        </article>
+        </li>
 
-        <article class="landing-service">
-          <div class="landing-service-icon"><%- icon('hardhat', { size: 26 }) %></div>
+        <li class="landing-legend-row">
+          <svg class="landing-symbol" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M4 32h22l12 26h20l12-26h22"/>
+              <path d="M26 32h44" stroke-dasharray="4 4"/>
+              <path d="M48 36v14M42 44l6 7 6-7"/>
+              <path d="M4 44l10-10M4 56l22-22M4 68l30-30M4 80l36-36M16 86l30-30M32 86l24-24M48 86l18-18M64 86l12-12M80 86l12-12" stroke-width="1.4"/>
+            </g>
+          </svg>
           <h3>Movimiento de suelo</h3>
           <p>Preparamos el terreno: excavaciones, rellenos, nivelación y compactación para bases, plateas y accesos.</p>
           <ul>
-            <li><%- icon('check', { size: 15 }) %> Relleno con tosca y nivelación</li>
-            <li><%- icon('check', { size: 15 }) %> Retiro de tierra y escombro</li>
+            <li>Relleno con tosca y nivelación</li>
+            <li>Retiro de tierra y escombro</li>
           </ul>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <%# ── Materiales ─────────────────────────────────────────── %>
-  <section class="landing-section landing-section-alt" id="materiales">
-    <div class="landing-wrap landing-materials">
-      <div class="landing-section-head landing-section-head-left">
-        <p class="landing-eyebrow">Materiales</p>
-        <h2>Áridos para cada etapa de la obra</h2>
-        <p>Desde la base del terreno hasta las terminaciones. ¿No sabés cuánto necesitás? Contanos el trabajo y te ayudamos a calcularlo.</p>
-        <a href="<%= contacto.href %>" class="landing-btn landing-btn-primary"<%- ext(contacto) %>>Consultar precio y disponibilidad</a>
-      </div>
-      <ul class="landing-material-list">
-        <li><span class="landing-swatch s-arena-fina"></span><div><strong>Arena fina</strong><small>Revoques y terminaciones</small></div></li>
-        <li><span class="landing-swatch s-arena-gruesa"></span><div><strong>Arena gruesa</strong><small>Hormigón, mezclas y contrapisos</small></div></li>
-        <li><span class="landing-swatch s-piedra-partida"></span><div><strong>Piedra partida</strong><small>Hormigón estructural y bases</small></div></li>
-        <li><span class="landing-swatch s-piedra-bola"></span><div><strong>Piedra bola</strong><small>Drenajes y cimientos</small></div></li>
-        <li><span class="landing-swatch s-canto-rodado"></span><div><strong>Canto rodado</strong><small>Hormigón, drenajes y paisajismo</small></div></li>
-        <li><span class="landing-swatch s-tosca"></span><div><strong>Tosca</strong><small>Rellenos, nivelación y caminos</small></div></li>
+        </li>
       </ul>
     </div>
   </section>
 
-  <%# ── Por qué Suelosur ───────────────────────────────────── %>
-  <section class="landing-section">
+  <%# ── Corte: la tierra real, capa por capa ──────────────────── %>
+  <section class="landing-section landing-corte-section" id="materiales">
     <div class="landing-wrap">
-      <div class="landing-section-head">
-        <p class="landing-eyebrow">Por qué Suelosur</p>
+      <div class="landing-section-head landing-section-head-row">
+        <div>
+          <h2>Áridos para cada etapa de la obra</h2>
+          <p>Desde la base del terreno hasta las terminaciones. ¿No sabés cuánto necesitás? Contanos el trabajo y te ayudamos a calcularlo.</p>
+        </div>
+        <a href="<%= contacto.href %>" class="landing-btn landing-btn-ink"<%- ext(contacto) %>>Consultar precio y disponibilidad</a>
+      </div>
+    </div>
+
+    <ol class="landing-corte">
+      <% materiales.forEach((m, i) => { %>
+      <li class="landing-band b-<%= m.id %>" style="--i:<%= i %>">
+        <svg class="landing-band-tex" aria-hidden="true" focusable="false">
+          <rect width="100%" height="100%" fill="url(#t-<%= m.id %>)"/>
+          <rect width="100%" height="100%" filter="url(#landing-grano)" opacity=".35"/>
+        </svg>
+        <div class="landing-wrap landing-band-inner">
+          <span class="landing-band-depth"><%= m.prof %> m</span>
+          <h3><%= m.nombre %></h3>
+          <p><%= m.uso %></p>
+          <a class="landing-band-link" href="#presupuesto" data-material="<%= m.nombre %>">Calcular m³ <%- icon('arrowUp', { size: 14 }) %></a>
+        </div>
+      </li>
+      <% }) %>
+    </ol>
+    <div class="landing-wrap"><p class="landing-corte-note">Corte esquemático, sin escala. Las profundidades son una convención del dibujo.</p></div>
+  </section>
+
+  <%# ── Por qué Suelosur ───────────────────────────────────────── %>
+  <section class="landing-section landing-why-section">
+    <div class="landing-wrap landing-why">
+      <div class="landing-why-head">
         <h2>Cumplimos con lo que acordamos</h2>
       </div>
-      <div class="landing-reasons">
-        <div class="landing-reason">
-          <%- icon('truck', { size: 22 }) %>
+      <ul class="landing-why-list">
+        <li>
           <h3>Flota y equipos propios</h3>
           <p>Camiones, contenedores y maquinaria propios: no dependemos de terceros para cumplir con tu entrega.</p>
-        </div>
-        <div class="landing-reason">
-          <%- icon('clock', { size: 22 }) %>
+        </li>
+        <li>
           <h3>Entregas coordinadas</h3>
           <p>Organizamos los viajes por zona para llegar a tu obra el día acordado.</p>
-        </div>
-        <div class="landing-reason">
-          <%- icon('clipboard', { size: 22 }) %>
+        </li>
+        <li>
           <h3>Todo documentado</h3>
           <p>Cada entrega lleva su remito firmado, así sabés exactamente qué material llegó y cuándo.</p>
-        </div>
-        <div class="landing-reason">
-          <%- icon('creditCard', { size: 22 }) %>
+        </li>
+        <li>
           <h3>Cuenta corriente</h3>
           <p>Para empresas y clientes frecuentes: trabajamos con cuenta corriente, facturación y distintos medios de pago.</p>
-        </div>
-      </div>
+        </li>
+      </ul>
     </div>
   </section>
 
-  <%# ── Cómo trabajamos ────────────────────────────────────── %>
-  <section class="landing-section landing-section-dark" id="como-trabajamos">
-    <div class="landing-wrap">
-      <div class="landing-section-head">
-        <p class="landing-eyebrow">Cómo trabajamos</p>
+  <%# ── Cómo trabajamos: lecho de roca ─────────────────────────── %>
+  <section class="landing-section landing-bedrock" id="como-trabajamos">
+    <div class="landing-wrap landing-process">
+      <div class="landing-process-copy">
         <h2>De la consulta a la obra, en tres pasos</h2>
+        <ol class="landing-steps">
+          <li>
+            <h3>Consultás</h3>
+            <p>Contanos qué necesitás, cuánto y dónde. Te pasamos precio y disponibilidad.</p>
+          </li>
+          <li>
+            <h3>Coordinamos</h3>
+            <p>Acordamos el día de entrega, la colocación del contenedor o el trabajo de máquina.</p>
+          </li>
+          <li>
+            <h3>Cumplimos</h3>
+            <p>Llegamos a la obra, entregamos y firmás el remito. Simple.</p>
+          </li>
+        </ol>
       </div>
-      <ol class="landing-steps">
-        <li>
-          <span class="landing-step-num">1</span>
-          <h3>Consultás</h3>
-          <p>Contanos qué necesitás, cuánto y dónde. Te pasamos precio y disponibilidad.</p>
-        </li>
-        <li>
-          <span class="landing-step-num">2</span>
-          <h3>Coordinamos</h3>
-          <p>Acordamos el día de entrega, la colocación del contenedor o el trabajo de máquina.</p>
-        </li>
-        <li>
-          <span class="landing-step-num">3</span>
-          <h3>Cumplimos</h3>
-          <p>Llegamos a la obra, entregamos y firmás el remito. Simple.</p>
-        </li>
-      </ol>
+
+      <%# Remito de ejemplo (datos ilustrativos, no es un documento real) %>
+      <figure class="landing-remito">
+        <div class="landing-remito-sheet">
+          <div class="landing-remito-head">
+            <strong>Suelosur S.A.S.</strong>
+            <span>Remito</span>
+          </div>
+          <dl class="landing-remito-rows">
+            <div><dt>Fecha</dt><dd>12/03/2026</dd></div>
+            <div><dt>Cliente</dt><dd>Constructora de ejemplo</dd></div>
+            <div><dt>Obra</dt><dd>Platea, calle 12</dd></div>
+            <div><dt>Material</dt><dd>Piedra partida</dd></div>
+            <div><dt>Cantidad</dt><dd>12 m³</dd></div>
+          </dl>
+          <div class="landing-remito-firma">
+            <svg viewBox="0 0 160 52" aria-hidden="true" focusable="false"><path d="M6 38c10-26 16-30 20-24s-8 28 0 26 12-22 20-22 0 18 8 18 12-12 18-12 6 8 14 4 16-8 22-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Recibí conforme</span>
+          </div>
+          <span class="landing-remito-sello">Ejemplo ilustrativo</span>
+        </div>
+        <figcaption>Así queda cada entrega: material, cantidad y firma de quien recibe.</figcaption>
+      </figure>
     </div>
   </section>
 
-  <%# ── Contacto ───────────────────────────────────────────── %>
-  <section class="landing-section" id="contacto">
-    <div class="landing-wrap">
-      <div class="landing-cta">
-        <div class="landing-cta-copy">
-          <h2>¿Arrancás una obra?</h2>
-          <p>Pedinos un presupuesto sin compromiso.</p>
-          <a href="<%= contacto.href %>" class="landing-btn landing-btn-orange landing-btn-lg"<%- ext(contacto) %>>
-            <% if (e.whatsappUrl) { %><%- iconoWhatsapp %><span>Escribinos por WhatsApp</span><% } else { %><span>Pedir presupuesto</span><% } %>
-          </a>
-        </div>
-        <% if (e.whatsapp || e.telefono || e.email || e.direccion || e.zona || e.horario) { %>
-        <ul class="landing-contact-list">
-          <% if (e.telefono) { %>
-            <li><%- icon('phone', { size: 18 }) %><a href="tel:<%= e.telefono.replace(/[^\d+]/g, '') %>"><%= e.telefono %></a></li>
-          <% } %>
-          <% if (e.whatsappUrl) { %>
-            <li><%- iconoWhatsapp %><a href="<%= e.whatsappUrl %>" target="_blank" rel="noopener">WhatsApp</a></li>
-          <% } %>
-          <% if (e.email) { %>
-            <li><%- icon('mail', { size: 18 }) %><a href="mailto:<%= e.email %>"><%= e.email %></a></li>
-          <% } %>
-          <% if (e.direccion) { %>
-            <li><%- icon('mapPin', { size: 18 }) %><span><%= e.direccion %></span></li>
-          <% } %>
-          <% if (e.zona) { %>
-            <li><%- icon('navigation', { size: 18 }) %><span><%= e.zona %></span></li>
-          <% } %>
-          <% if (e.horario) { %>
-            <li><%- icon('clock', { size: 18 }) %><span><%= e.horario %></span></li>
-          <% } %>
-        </ul>
-        <% } %>
+  <%# ── Contacto: vuelta a la superficie ───────────────────────── %>
+  <section class="landing-section landing-surface" id="contacto">
+    <div class="landing-wrap landing-cta">
+      <div class="landing-cta-copy">
+        <h2>¿Arrancás una obra?</h2>
+        <p>Pedinos un presupuesto sin compromiso.</p>
+        <a href="<%= contacto.href %>" class="landing-btn landing-btn-ink landing-btn-lg"<%- ext(contacto) %>>
+          <% if (e.whatsappUrl) { %><%- iconoWhatsapp %><span>Escribinos por WhatsApp</span><% } else { %><span>Pedir presupuesto</span><% } %>
+        </a>
       </div>
+      <% if (e.whatsapp || e.telefono || e.email || e.direccion || e.zona || e.horario) { %>
+      <dl class="landing-contact-list">
+        <% if (e.telefono) { %>
+          <div><dt>Teléfono</dt><dd><a href="tel:<%= e.telefono.replace(/[^\d+]/g, '') %>"><%= e.telefono %></a></dd></div>
+        <% } %>
+        <% if (e.whatsappUrl) { %>
+          <div><dt>WhatsApp</dt><dd><a href="<%= e.whatsappUrl %>" target="_blank" rel="noopener">Escribinos</a></dd></div>
+        <% } %>
+        <% if (e.email) { %>
+          <div><dt>Email</dt><dd><a href="mailto:<%= e.email %>"><%= e.email %></a></dd></div>
+        <% } %>
+        <% if (e.direccion) { %>
+          <div><dt>Dirección</dt><dd><%= e.direccion %></dd></div>
+        <% } %>
+        <% if (e.zona) { %>
+          <div><dt>Zona de entrega</dt><dd><%= e.zona %></dd></div>
+        <% } %>
+        <% if (e.horario) { %>
+          <div><dt>Horario</dt><dd><%= e.horario %></dd></div>
+        <% } %>
+      </dl>
+      <% } %>
     </div>
   </section>
 </main>
 
 <footer class="landing-footer">
-  <div class="landing-wrap landing-footer-inner">
-    <div class="landing-footer-brand">
-      <img src="/img/logo.png" alt="" width="32" height="32">
-      <div>
-        <strong><%= e.nombre %></strong>
-        <small>Áridos · Contenedores · Movimiento de suelo</small>
+  <div class="landing-wrap">
+    <div class="landing-footer-grid">
+      <div class="landing-footer-cell landing-footer-brand">
+        <span class="landing-brand-logo"><img src="/img/logo.png" alt="" width="40" height="40"></span>
+        <div>
+          <strong><%= e.nombre %></strong>
+          <small>Áridos · Contenedores · Movimiento de suelo</small>
+        </div>
+      </div>
+      <nav class="landing-footer-cell landing-footer-links" aria-label="Pie de página">
+        <a href="#servicios">Servicios</a>
+        <a href="#materiales">Materiales</a>
+        <a href="#contacto">Contacto</a>
+        <a href="<%= sistema.href %>" class="landing-footer-system"><%- icon('user', { size: 16 }) %><span><%= sistema.texto %></span></a>
+      </nav>
+      <div class="landing-footer-cell landing-footer-credit">
+        <%- include('../partials/desarrollado_por', { clase: 'landing-desarrollado' }) %>
       </div>
     </div>
-    <nav class="landing-footer-links" aria-label="Pie de página">
-      <a href="#servicios">Servicios</a>
-      <a href="#contacto">Contacto</a>
-      <a href="<%= sistema.href %>">Acceso al sistema</a>
-    </nav>
-    <%- include('../partials/desarrollado_por', { clase: 'landing-desarrollado' }) %>
+    <p class="landing-copy">© <%= new Date().getFullYear() %> <%= e.nombre %>. Todos los derechos reservados.</p>
   </div>
-  <p class="landing-copy">© <%= new Date().getFullYear() %> <%= e.nombre %>. Todos los derechos reservados.</p>
 </footer>
+
+</div>
 
 <% if (e.whatsappUrl) { %>
 <a href="<%= e.whatsappUrl %>" class="landing-wa-float" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp"><%- iconoWhatsapp %></a>

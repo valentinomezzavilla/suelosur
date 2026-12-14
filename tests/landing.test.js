@@ -26,6 +26,8 @@ describe('landing pública', () => {
     assert.match(html, /Pedir presupuesto/)
     assert.match(html, /id="servicios"/)
     assert.match(html, /href="\/auth\/login"/)
+    assert.match(html, /Desarrollado por/)
+    assert.doesNotMatch(html.split('</header>')[0], /auth\/login/) // el acceso al sistema va solo en el pie
   })
 
   it('/inicio sin sesión lleva al login', async () => {

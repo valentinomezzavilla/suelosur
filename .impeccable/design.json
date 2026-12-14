@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T13:12:54.753162+00:00",
+  "title": "Design System: Suelosur (landing pública)",
+  "extensions": {
+    "colorMeta": {
+      "naranja-agrimensor": {
+        "role": "primary",
+        "displayName": "Naranja de Cinta de Agrimensor",
+        "canonical": "#f39a1c",
+        "tonalRamp": [
+          "#492e08",
+          "#7a4d0e",
+          "#aa6c14",
+          "#d68819",
+          "#f5a93e",
+          "#f8c277",
+          "#fbdcb0",
+          "#fef3e4"
+        ]
+      },
+      "tinta-de-plano": {
+        "role": "primary",
+        "displayName": "Azul Tinta de Plano",
+        "canonical": "#0c2340",
+        "tonalRamp": [
+          "#040b13",
+          "#061220",
+          "#08182d",
+          "#0b1f38",
+          "#30445d",
+          "#6d7b8c",
+          "#aab2bc",
+          "#e2e5e8"
+        ]
+      },
+      "azul-remito": {
+        "role": "secondary",
+        "displayName": "Azul de Remito",
+        "canonical": "#2a68b0",
+        "tonalRamp": [
+          "#0d1f35",
+          "#153458",
+          "#1d497b",
+          "#255c9b",
+          "#4a7fbc",
+          "#7fa4d0",
+          "#b4cae3",
+          "#e5edf6"
+        ]
+      },
+      "verde-whatsapp": {
+        "role": "secondary",
+        "displayName": "Verde WhatsApp",
+        "canonical": "#128c4a",
+        "tonalRamp": [
+          "#052a16",
+          "#094625",
+          "#0d6234",
+          "#107b41",
+          "#369d65",
+          "#71ba92",
+          "#acd7c0",
+          "#e3f1e9"
+        ]
+      },
+      "tosca": {
+        "role": "tertiary",
+        "displayName": "Tosca",
+        "canonical": "#d9894e",
+        "tonalRamp": [
+          "#412917",
+          "#6c4427",
+          "#986037",
+          "#bf7945",
+          "#df9b69",
+          "#e8b895",
+          "#f2d6c1",
+          "#faf1ea"
+        ]
+      },
+      "arena-fina": {
+        "role": "tertiary",
+        "displayName": "Arena Fina",
+        "canonical": "#ead3a0",
+        "tonalRamp": [
+          "#463f30",
+          "#756a50",
+          "#a49470",
+          "#ceba8d",
+          "#eddaae",
+          "#f2e5c6",
+          "#f8f0de",
+          "#fcfaf4"
+        ]
+      },
+      "arena-gruesa": {
+        "role": "tertiary",
+        "displayName": "Arena Gruesa",
+        "canonical": "#d8b977",
+        "tonalRamp": [
+          "#413824",
+          "#6c5c3c",
+          "#978253",
+          "#bea369",
+          "#dec48b",
+          "#e8d5ad",
+          "#f1e6cf",
+          "#faf7ef"
+        ]
+      },
+      "piedra-partida": {
+        "role": "tertiary",
+        "displayName": "Piedra Partida",
+        "canonical": "#4a5d6e",
+        "tonalRamp": [
+          "#161c21",
+          "#252e37",
+          "#34414d",
+          "#415261",
+          "#657584",
+          "#929ea8",
+          "#c0c6cc",
+          "#e9ecee"
+        ]
+      },
+      "piedra-bola": {
+        "role": "tertiary",
+        "displayName": "Piedra Bola",
+        "canonical": "#6c7074",
+        "tonalRamp": [
+          "#202223",
+          "#36383a",
+          "#4c4e51",
+          "#5f6366",
+          "#828589",
+          "#a7a9ac",
+          "#cccdce",
+          "#edeeee"
+        ]
+      },
+      "canto-rodado": {
+        "role": "tertiary",
+        "displayName": "Canto Rodado",
+        "canonical": "#6e4f3a",
+        "tonalRamp": [
+          "#211811",
+          "#37281d",
+          "#4d3729",
+          "#614633",
+          "#846958",
+          "#a89589",
+          "#ccc1ba",
+          "#eeeae7"
+        ]
+      },
+      "papel-de-plano": {
+        "role": "neutral",
+        "displayName": "Papel de Plano",
+        "canonical": "#eaf0f6",
+        "tonalRamp": [
+          "#46484a",
+          "#75787b",
+          "#a4a8ac",
+          "#ced3d8",
+          "#edf2f7",
+          "#f2f6fa",
+          "#f8fafc",
+          "#fcfdfe"
+        ]
+      },
+      "tinta-suave": {
+        "role": "neutral",
+        "displayName": "Tinta Suave",
+        "canonical": "#3a4a63",
+        "tonalRamp": [
+          "#11161e",
+          "#1d2532",
+          "#293445",
+          "#334157",
+          "#58657a",
+          "#8992a1",
+          "#bac0c8",
+          "#e7e9ec"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Título del hero y del contacto."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Títulos de sección."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Servicios, motivos, pasos."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto corrido."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Etiquetas en mayúsculas."
+      },
+      "cota": {
+        "displayName": "Cota",
+        "purpose": "Medidas y volumen en mono."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ficha",
+        "value": "0 28px 48px -20px rgba(12,35,64,.45)",
+        "purpose": "Cajetín y lista de contacto sobre el campo naranja."
+      },
+      {
+        "name": "remito",
+        "value": "0 36px 60px -24px rgba(0,0,0,.7)",
+        "purpose": "Remito sobre el lecho de roca."
+      },
+      {
+        "name": "flotante",
+        "value": "0 14px 24px -10px rgba(12,35,64,.6)",
+        "purpose": "Botón flotante de WhatsApp."
+      },
+      {
+        "name": "halo",
+        "value": "0 0 .5em <color del fondo> x3 (text-shadow)",
+        "purpose": "Despeja curvas y grano bajo el texto."
+      }
+    ],
+    "motion": [
+      {
+        "name": "estado",
+        "value": "150-200ms, ease por defecto",
+        "purpose": "Color, fondo y filtro; desactivado con prefers-reduced-motion."
+      },
+      {
+        "name": "curvas",
+        "value": "canvas rAF, tinta 24% / 50%",
+        "purpose": "Curvas de nivel del hero que leen la cota bajo el cursor."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "xs",
+        "value": "480px"
+      },
+      {
+        "name": "sm",
+        "value": "600px"
+      },
+      {
+        "name": "md",
+        "value": "900px"
+      },
+      {
+        "name": "hero",
+        "value": "960px"
+      },
+      {
+        "name": "rail",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón tinta",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "Acción principal: pedir presupuesto.",
+      "html": "<a class=\"ds-btn\">Pedir presupuesto</a>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:2px solid #0c2340;border-radius:0;background:#0c2340;color:#fff;font:700 17px/1 Barlow,sans-serif;letter-spacing:.02em;cursor:pointer;transition:background-color .15s,color .15s}.ds-btn:hover{background:#fff;color:#0c2340}.ds-btn:focus-visible{outline:3px solid #0c2340;outline-offset:3px}.ds-btn:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Campo del cajetín",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Medida en mono dentro de la ficha de plano.",
+      "html": "<label class=\"ds-field\"><span>Largo (m)</span><input value=\"10\"></label>",
+      "css": ".ds-field{display:grid;gap:5px;padding:11px 16px 12px;width:200px;background:#fff;border:2px solid #0c2340;cursor:text}.ds-field span{font:600 13px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#3a4a63}.ds-field input{border:0;padding:0;background:transparent;color:#0c2340;font:500 22px/1.2 'JetBrains Mono',monospace;width:100%}.ds-field input:focus{outline:none}.ds-field:hover{background:#fff6e6}.ds-field:focus-within{background:#fdecd0;outline:3px solid #0c2340;outline-offset:-3px}"
+    },
+    {
+      "name": "Cajetín",
+      "kind": "card",
+      "refersTo": "cajetin",
+      "description": "Ficha blanca de plano con barra de título tinta y resultado en m³.",
+      "html": "<div class=\"ds-cajetin\"><h3>Calculá tu volumen</h3><div class=\"ds-row\"><span>Volumen</span><output>9,00 m³</output></div></div>",
+      "css": ".ds-cajetin{width:300px;background:#fff;border:2px solid #0c2340;box-shadow:0 28px 48px -20px rgba(12,35,64,.45);color:#0c2340}.ds-cajetin h3{margin:0;padding:13px 16px;background:#0c2340;color:#fff;font:700 24px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.03em}.ds-row{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px}.ds-row span{font:600 13px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#3a4a63}.ds-row output{font:500 36px/1 'JetBrains Mono',monospace}"
+    },
+    {
+      "name": "Banda del corte",
+      "kind": "custom",
+      "refersTo": "band-tosca",
+      "description": "Estrato con el color real del material y su cota de profundidad.",
+      "html": "<div class=\"ds-band\"><span>0,40 m</span><h3>Tosca</h3></div>",
+      "css": ".ds-band{display:flex;align-items:center;gap:32px;padding:32px 24px;background:#d9894e;color:#0c2340;transition:filter .2s}.ds-band:hover{filter:brightness(1.07)}.ds-band span{font:500 14px 'JetBrains Mono',monospace}.ds-band h3{margin:0;font:800 56px/.95 'Barlow Condensed',sans-serif;text-transform:uppercase}"
+    },
+    {
+      "name": "Fila de leyenda",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Servicio con símbolo de plano; se tiñe de naranja al hover.",
+      "html": "<div class=\"ds-leg\"><span class=\"ds-sym\"></span><h3>Áridos</h3></div>",
+      "css": ".ds-leg{display:flex;align-items:center;gap:24px;padding:24px 16px;border-top:2px solid #0c2340;border-bottom:2px solid #0c2340;color:#0c2340;transition:background-color .2s}.ds-leg:hover{background:#f39a1c}.ds-sym{width:72px;height:72px;background:#fff;border:2px solid #0c2340}.ds-leg h3{margin:0;font:700 36px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}"
+    },
+    {
+      "name": "Margen graduado",
+      "kind": "nav",
+      "refersTo": "rail-mark",
+      "description": "Etiqueta de cota naranja sobre la regla tinta.",
+      "html": "<div class=\"ds-rail\"><span>12,40 m</span></div>",
+      "css": ".ds-rail{width:64px;height:60px;background:#0c2340;display:flex;align-items:center}.ds-rail span{margin-left:5px;padding:0 6px;height:22px;line-height:22px;background:#f39a1c;color:#0c2340;font:500 11px/22px 'JetBrains Mono',monospace;white-space:nowrap}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Plano y corte de obra",
+    "overview": "La página es el juego de planos de una obra: la planta naranja de agrimensor con curvas de nivel vivas, la leyenda, el corte con la tierra real capa por capa y el lecho de roca, hasta volver a la superficie con el contacto. Densidad de dibujo técnico: bordes de 2 px en tinta, esquinas vivas, cotas en mono, titulares en condensada de señalización. La profundidad la da la secuencia de capas, no las sombras.",
+    "keyCharacteristics": [
+      "Dos tintas, un campo: naranja #f39a1c y azul tinta #0c2340.",
+      "Esquinas vivas (radio 0) en todo.",
+      "Cotas y medidas siempre en JetBrains Mono tabular.",
+      "Margen izquierdo graduado de 64 px desde 1024 px.",
+      "Cada material con su color real y su grano."
+    ],
+    "rules": [
+      {
+        "name": "The Dos Tintas Rule",
+        "body": "Línea y texto van en azul tinta, superficie en naranja; ningún otro color de marca entra al sistema.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tierra Real Rule",
+        "body": "Cada material se pinta con su color verdadero y su grano; no se usa como acento fuera del corte.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cota en Mono Rule",
+        "body": "Toda cifra que mida algo va en JetBrains Mono con cifras tabulares.",
+        "section": "typography"
+      },
+      {
+        "name": "The Capas, No Sombras Rule",
+        "body": "La jerarquía sale de la secuencia de capas; la sombra solo despega una ficha blanca de un campo de color.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do dibujar con línea tinta de 2 px y esquinas vivas; separar con líneas, no con sombras ni tarjetas redondeadas.",
+      "Do poner naranja #f39a1c como campo y tinta #0c2340 como texto y línea; blanco para fichas.",
+      "Do componer todos los números de medida en JetBrains Mono tabular.",
+      "Do dar a cada material su color real y su grano dentro del corte, con texto blanco sobre piedras y canto rodado.",
+      "Do mantener el botón de WhatsApp como acción principal, con 48 px de alto mínimo, y foco visible de 3 px.",
+      "Do respetar prefers-reduced-motion."
+    ],
+    "donts": [
+      "Don't usar fotos de camión, amarillo y negro ni tarjetas de iconos: el arreglo de la categoría está rechazado.",
+      "Don't tocar el logo azul y naranja ni cambiar su color.",
+      "Don't inventar precios, clientes, cifras ni fotos; el remito lleva el sello de ejemplo.",
+      "Don't redondear esquinas ni agregar sombras duras de desplazamiento.",
+      "Don't extender estos estilos al panel /admin.",
+      "Don't usar los colores de tierra como acento fuera del corte."
+    ]
+  }
+}
