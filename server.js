@@ -1,5 +1,5 @@
 require('dotenv').config()
-// Render corre en UTC: sin esto, todo cálculo con fechas locales (setHours, getDate, etc.)
+// El servidor corre en UTC: sin esto, todo cálculo con fechas locales (setHours, getDate, etc.)
 // cambia de día a las 21 hs de Argentina. Tiene que ir antes de cualquier uso de Date.
 process.env.TZ = process.env.TZ || require('./src/utils/fecha').ZONA_HORARIA
 const { initDB, limpiarRastreoViejo } = require('./src/config/db')
@@ -44,7 +44,7 @@ initDB()
       require('./src/models/vezzaComprobantes.model').iniciarCopiaPeriodica()
     })
     // Limpieza del rastreo GPS: conserva la última semana. Corre al arrancar
-    // (cubre los reinicios de Render) y luego cada 24 h mientras la app viva.
+    // (cubre los reinicios del contenedor) y luego cada 24 h mientras la app viva.
     limpiarRastreoViejo(7)
     setInterval(() => limpiarRastreoViejo(7), DIA_MS)
   })

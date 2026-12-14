@@ -26,6 +26,24 @@ La base de datos SQLite se crea automáticamente en `data/suelosur.db` al primer
 - Contacto de la landing por variables de entorno (las vacías no se muestran): `EMPRESA_WHATSAPP` (con código de país, ej. `5493510000000`), `EMPRESA_TELEFONO`, `EMPRESA_EMAIL`, `EMPRESA_DIRECCION`, `EMPRESA_ZONA`, `EMPRESA_HORARIO`.
 - Código: `views/pages/landing.ejs`, `views/layouts/landing.ejs`, `src/scss/pages/_landing.scss`, `src/config/empresa.js`, `src/utils/inicio.js`.
 
+## Despliegue
+
+Está deployado en **Coolify** (no en Render ni en otro PaaS), en `suelosur.vezza.shop`.
+
+- Build: `npm install && npm run build` (compila el SCSS a `public/css/main.css`).
+- Start: `node server.js`.
+- Coolify termina el HTTPS con su proxy; la app confía en él (`trust proxy`).
+- Variables de entorno (se cargan en Coolify, pestaña Environment Variables):
+
+| Variable | Obligatoria | Qué es |
+|---|---|---|
+| `NODE_ENV` | sí | `production` |
+| `SESSION_SECRET` | sí | cadena larga aleatoria |
+| `DATABASE_URL` | sí | conexión a Postgres |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | para fotos de remitos | Supabase Storage (bucket `remitos`) |
+| `VEZZA_URL`, `VEZZA_TOKEN` | no | conexión con VEZZA (ver más abajo) |
+| `EMPRESA_*` | no | contacto de la landing (ver arriba) |
+
 ## Módulos disponibles (Sprint 1)
 
 - `/ventas` — Ventas en cantera y con viaje (áridos)
@@ -64,4 +82,4 @@ Se configura con dos variables (se piden en VEZZA: ficha del cliente → Sistema
 | 4 | Cobranzas y CC clientes |
 | 5 | Compras y proveedores |
 | 6 | Flota + facturación ARCA |
-| 7 | Dashboard KPIs + deploy Railway |
+| 7 | Dashboard KPIs + deploy en Coolify |

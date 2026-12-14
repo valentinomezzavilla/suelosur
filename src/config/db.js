@@ -956,7 +956,7 @@ async function initDB() {
     )
   `)
   // Ticket de acceso de AFIP (WSAA): dura 12 h y AFIP rechaza pedir otro mientras siga vigente,
-  // por eso se persiste (el filesystem de Render es efímero).
+  // por eso se persiste (el filesystem del contenedor es efímero).
   await pool.query(`
     CREATE TABLE IF NOT EXISTS afip_ta (
       servicio TEXT NOT NULL,
@@ -1834,7 +1834,7 @@ async function migrarDescuentos(cliente = null) {
 // VEZZA (quien hizo y mantiene el sistema) le emite al negocio: se guarda cada uno por número,
 // tal como llegó (solo puede cambiar a anulado) y se ve aunque VEZZA no responda.
 // vezza_sincronizacion guarda hasta dónde se copió (el cursor del próximo pedido a VEZZA).
-// Aditiva: solo crea dos tablas nuevas. Sin .catch(): si falla, initDB falla y Render no
+// Aditiva: solo crea dos tablas nuevas. Sin .catch(): si falla, initDB falla y el deploy no
 // levanta la versión nueva, en vez de arrancar sin las tablas que el código necesita.
 // `cliente` (opcional): conexión con una transacción abierta (el arnés de pruebas).
 // ─────────────────────────────────────────────────────────────────
@@ -1907,7 +1907,7 @@ async function instalarSaldoCalculado(cliente = null) {
 // MIGRACIÓN: alquileres con varios contenedores. Un alquiler agrupado es un grupo de
 // operaciones (una por contenedor) que comparten cliente, dirección, remito y modo de
 // cobro. Un alquiler de un solo contenedor no tiene grupo (id_grupo NULL).
-// Sin .catch(): si falla, initDB falla y Render no levanta la versión nueva (la vieja
+// Sin .catch(): si falla, initDB falla y el deploy no levanta la versión nueva (la vieja
 // sigue andando), en vez de arrancar sin las columnas que el código necesita.
 // ─────────────────────────────────────────────────────────────────
 async function migrarGruposAlquiler() {

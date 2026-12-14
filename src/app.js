@@ -19,7 +19,7 @@ app.use(express.json())
 app.use(methodOverride((req) => req.query._method || (req.body && req.body._method)))
 app.use(express.static(path.join(__dirname, '..', 'public')))
 
-// ── Trust proxy (Render / Heroku / etc. usan reverse proxy HTTPS) ─
+// ── Trust proxy (Coolify / Traefik u otro proxy inverso terminan el HTTPS) ─
 if (process.env.NODE_ENV === 'production') {
   app.set('trust proxy', 1)
 }
