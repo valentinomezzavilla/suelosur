@@ -28,7 +28,7 @@ const ChoferesController = {
       const dir = String(req.query.dir).toUpperCase() === 'DESC' ? 'DESC' : 'ASC'
       const choferes = await EmpleadosModel.listarChoferes({ q, sort, dir })
       res.render('pages/choferes/index', { titulo: 'Choferes', choferes, filtros: { q: q || '', sort, dir } })
-    } catch (err) { console.error(err); req.flash('error', 'Error al cargar choferes.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error al cargar choferes.'); res.redirect('/inicio') }
   },
 
   async dashboard(req, res) {

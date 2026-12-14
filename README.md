@@ -19,6 +19,13 @@ La base de datos SQLite se crea automáticamente en `data/suelosur.db` al primer
 | admin_contable   | Admin Contable  |
 | chofer1          | Chofer          |
 
+## Landing pública e inicio del sistema
+
+- `/` — Landing pública de la empresa (servicios, materiales, contacto). Se ve con o sin sesión.
+- `/inicio` — Inicio del sistema: lleva a cada usuario a su pantalla según el rol (dueño → `/dashboard`, admin ventas → `/ventas`, admin contable → `/liquidaciones`, chofer → `/hoja-de-ruta`). Sin sesión, al login.
+- Contacto de la landing por variables de entorno (las vacías no se muestran): `EMPRESA_WHATSAPP` (con código de país, ej. `5493510000000`), `EMPRESA_TELEFONO`, `EMPRESA_EMAIL`, `EMPRESA_DIRECCION`, `EMPRESA_ZONA`, `EMPRESA_HORARIO`.
+- Código: `views/pages/landing.ejs`, `views/layouts/landing.ejs`, `src/scss/pages/_landing.scss`, `src/config/empresa.js`, `src/utils/inicio.js`.
+
 ## Módulos disponibles (Sprint 1)
 
 - `/ventas` — Ventas en cantera y con viaje (áridos)

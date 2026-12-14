@@ -48,7 +48,7 @@ const ChequesController = {
         estados: ChequesModel.ESTADOS,
         filtros: { tipo_cartera: tipo_cartera || '', estado: estado || '', tipo: tipo || '', q: q || '' },
       })
-    } catch (err) { console.error(err); req.flash('error', 'Error al cargar los cheques.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error al cargar los cheques.'); res.redirect('/inicio') }
   },
 
   async nuevo(req, res) {

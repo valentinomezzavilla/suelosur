@@ -47,7 +47,7 @@ const VezzaController = {
     } catch (err) {
       console.error(err)
       req.flash('error', 'Error al cargar tu cuenta con VEZZA.')
-      res.redirect('/')
+      res.redirect('/inicio')
     }
   },
 

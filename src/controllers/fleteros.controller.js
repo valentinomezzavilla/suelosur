@@ -37,7 +37,7 @@ const FleterosController = {
         titulo: 'Fleteros', fleteros, total, page: pag, limit, totalPaginas,
         filtros: { q: q||'', estado: estado||'', sort: sortKey, dir: dirNorm },
       })
-    } catch (err) { console.error(err); req.flash('error', 'Error.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error.'); res.redirect('/inicio') }
   },
 
   async nuevo(req, res) {

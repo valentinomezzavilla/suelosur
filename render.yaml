@@ -23,3 +23,16 @@ services:
         sync: false
       - key: VEZZA_TOKEN
         sync: false
+      # Landing pública (/): datos de contacto. Los que queden vacíos no se muestran.
+      - key: EMPRESA_WHATSAPP
+        sync: false
+      - key: EMPRESA_TELEFONO
+        sync: false
+      - key: EMPRESA_EMAIL
+        sync: false
+      - key: EMPRESA_DIRECCION
+        sync: false
+      - key: EMPRESA_ZONA
+        sync: false
+      - key: EMPRESA_HORARIO
+        sync: false

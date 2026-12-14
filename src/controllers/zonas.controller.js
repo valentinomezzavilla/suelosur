@@ -10,7 +10,7 @@ const ZonasController = {
       // Cuántos registros usa cada zona: las que tienen historia no se pueden eliminar.
       for (const z of zonas) z.usos = await ZonasModel.usos(z.nombre)
       res.render('pages/zonas/config', { titulo: 'Zonas y tarifas', zonas })
-    } catch (err) { console.error(err); req.flash('error', 'Error al cargar las zonas.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error al cargar las zonas.'); res.redirect('/inicio') }
   },
 
   async crear(req, res) {
@@ -57,7 +57,7 @@ const ZonasController = {
       res.render('pages/zonas/planificador', {
         titulo: 'Planificador por zona', porZona, zonasOrdenadas, total: ops.length,
       })
-    } catch (err) { console.error(err); req.flash('error', 'Error al armar el planificador.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error al armar el planificador.'); res.redirect('/inicio') }
   },
 }
 

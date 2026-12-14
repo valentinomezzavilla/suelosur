@@ -1,0 +1,555 @@
+@use '../abstracts/variables' as *;
+
+// ═══════════════════════════════════════════════════════════════
+// Landing pública (/): presenta la empresa y sus servicios.
+// Usa la misma paleta del sistema: azul corporativo, naranja y arena ("estratos").
+// ═══════════════════════════════════════════════════════════════
+
+$l-navy:   $sidebar-bg;
+$l-max:    1160px;
+
+.landing-body {
+  overflow-x: hidden;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: $ink-soft;
+  background: #fff;
+  scroll-behavior: smooth;
+
+  h1, h2, h3 { color: $ink; letter-spacing: -0.025em; }
+  a { text-decoration: none; }
+}
+
+html:has(.landing-body) { scroll-behavior: smooth; scroll-padding-top: 80px; }
+
+// La landing no carga Bootstrap: el reset mínimo que hace falta
+.landing-body {
+  margin: 0;
+  &, *, *::before, *::after { box-sizing: border-box; }
+  img, svg { vertical-align: middle; }
+  h1, h2, h3, p, ul, ol { margin-top: 0; }
+}
+
+.landing-wrap {
+  width: 100%;
+  max-width: $l-max;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.landing-skip {
+  position: absolute;
+  left: -9999px;
+  &:focus { left: 1rem; top: 1rem; z-index: 100; background: #fff; padding: 0.5rem 1rem; border-radius: $radius-md; }
+}
+
+// ── Botones ────────────────────────────────────────────────────
+.landing-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.125rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background $dur $ease, color $dur $ease, border-color $dur $ease, transform $dur $ease, box-shadow $dur $ease;
+
+  &:focus-visible { outline: 3px solid rgba($accent, 0.35); outline-offset: 2px; }
+  &:active { transform: translateY(1px); }
+}
+.landing-btn-lg { padding: 0.875rem 1.5rem; font-size: 1rem; }
+
+.landing-btn-primary {
+  background: $accent;
+  color: #fff;
+  box-shadow: 0 6px 18px -6px rgba($accent, 0.6);
+  &:hover { background: $accent-dark; color: #fff; }
+}
+.landing-btn-orange {
+  background: $orange;
+  color: #fff;
+  box-shadow: 0 6px 18px -6px rgba($orange, 0.7);
+  &:hover { background: $orange-dark; color: #fff; }
+}
+.landing-btn-light {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.22);
+  &:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+}
+.landing-btn-ghost {
+  color: $ink-soft;
+  border-color: $border;
+  background: #fff;
+  &:hover { border-color: $accent-border; color: $accent; background: $accent-soft; }
+}
+
+// ── Header ─────────────────────────────────────────────────────
+.landing-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(1.4) blur(10px);
+  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid $border-line;
+}
+.landing-header-inner {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  height: 68px;
+}
+.landing-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  img { border-radius: 10px; object-fit: contain; }
+}
+.landing-brand-text {
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.03em;
+  color: $l-navy;
+  span { color: $accent; }
+}
+.landing-nav {
+  display: flex;
+  gap: 1.75rem;
+  margin-left: auto;
+  a {
+    color: $ink-soft;
+    font-weight: 500;
+    font-size: 0.9375rem;
+    &:hover { color: $accent; }
+  }
+}
+.landing-header-actions {
+  display: flex;
+  gap: 0.5rem;
+  .landing-btn { padding: 0.5rem 1rem; font-size: 0.875rem; }
+}
+
+// ── Hero ───────────────────────────────────────────────────────
+.landing-hero {
+  position: relative;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.78);
+  background:
+    radial-gradient(900px 560px at 8% -20%, rgba(28, 91, 173, 0.55), transparent 62%),
+    radial-gradient(700px 480px at 105% 115%, rgba(232, 145, 42, 0.22), transparent 60%),
+    linear-gradient(180deg, $l-navy 0%, #0a1730 100%);
+
+  // Curvas de nivel, como en el login
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      repeating-radial-gradient(circle at 15% 120%, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 38px),
+      repeating-radial-gradient(circle at 92% -20%, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 46px);
+  }
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 4px;
+    background: $strata;
+  }
+}
+.landing-hero-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 3rem;
+  align-items: center;
+  padding-top: 5.5rem;
+  padding-bottom: 6rem;
+}
+.landing-eyebrow {
+  display: inline-block;
+  margin-bottom: 0.875rem;
+  font-family: $font-mono;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: $orange;
+}
+.landing-title {
+  color: #fff !important;
+  font-size: clamp(2.25rem, 5vw, 3.6rem);
+  line-height: 1.05;
+  font-weight: 800;
+  margin-bottom: 1.25rem;
+  span {
+    background: linear-gradient(90deg, $orange, $sand);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+.landing-lead {
+  font-size: 1.125rem;
+  max-width: 36rem;
+  margin-bottom: 2rem;
+}
+.landing-hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 2.25rem;
+}
+.landing-hero-facts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  font-size: 0.9375rem;
+  li { display: flex; align-items: center; gap: 0.5rem; color: rgba(255, 255, 255, 0.86); }
+  .ic { color: $sand; }
+}
+
+// Ilustración: corte del suelo en estratos
+.landing-hero-art { display: flex; justify-content: center; }
+.landing-strata {
+  width: 100%;
+  max-width: 380px;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transform: rotate(-2deg);
+}
+.landing-strata-sky {
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #dbe8f8, #f4f8fd);
+  img {
+    border-radius: 18px;
+    background: #fff;
+    padding: 6px;
+    box-shadow: 0 10px 24px -10px rgba($l-navy, 0.45);
+  }
+}
+.landing-strata-layer {
+  position: relative;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  padding: 0 1.25rem;
+  span {
+    font-family: $font-mono;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  // Textura granulada sutil
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.18) 1px, transparent 1.4px);
+    background-size: 9px 9px;
+    opacity: 0.6;
+  }
+  &.l1 { background: #b9895a; }
+  &.l2 { background: #d9b98a; span { color: rgba(60, 40, 15, 0.8); text-shadow: none; } }
+  &.l3 { background: #7d8592; }
+  &.l4 { background: #4f5866; height: 78px; }
+}
+
+// ── Secciones ──────────────────────────────────────────────────
+.landing-section { padding: 5.5rem 0; }
+.landing-section-alt { background: $bg-app; }
+.landing-section-dark {
+  background: $l-navy;
+  color: rgba(255, 255, 255, 0.74);
+  h2, h3 { color: #fff; }
+}
+.landing-section-head {
+  text-align: center;
+  max-width: 40rem;
+  margin: 0 auto 3rem;
+  h2 { font-size: clamp(1.75rem, 3.4vw, 2.4rem); font-weight: 800; margin-bottom: 0.75rem; }
+  p:last-child { font-size: 1.0625rem; margin-bottom: 0; }
+}
+.landing-section-head-left {
+  text-align: left;
+  margin: 0;
+  p:last-of-type { margin-bottom: 1.75rem; }
+}
+
+// Servicios
+.landing-services {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+}
+.landing-service {
+  position: relative;
+  background: #fff;
+  border: 1px solid $border-line;
+  border-radius: 18px;
+  padding: 1.75rem 1.5rem;
+  transition: transform $dur $ease, box-shadow $dur $ease, border-color $dur $ease;
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 1.5rem; right: 1.5rem;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: $strata;
+    opacity: 0;
+    transition: opacity $dur $ease;
+  }
+  &:hover {
+    transform: translateY(-4px);
+    border-color: $accent-border;
+    box-shadow: 0 20px 40px -24px rgba($l-navy, 0.35);
+    &::before { opacity: 1; }
+  }
+  h3 { font-size: 1.125rem; font-weight: 700; margin-bottom: 0.5rem; }
+  p { font-size: 0.9375rem; margin-bottom: 1rem; }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-size: 0.875rem;
+    li { display: flex; gap: 0.5rem; align-items: center; padding: 0.2rem 0; color: $ink; }
+    .ic { color: $success; flex-shrink: 0; }
+  }
+}
+.landing-service-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 1.25rem;
+  color: $accent;
+  background: $accent-soft;
+  border: 1px solid $accent-border;
+}
+
+// Materiales
+.landing-materials {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 3.5rem;
+  align-items: center;
+}
+.landing-material-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.875rem;
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    background: #fff;
+    border: 1px solid $border-line;
+    border-radius: 14px;
+    padding: 0.875rem 1rem;
+  }
+  strong { display: block; color: $ink; font-size: 0.9375rem; }
+  small { display: block; color: $muted; font-size: 0.8125rem; line-height: 1.35; }
+}
+.landing-swatch {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  background-size: 7px 7px, auto;
+  &.s-arena-fina     { background-image: radial-gradient(rgba(255,255,255,.35) 1px, transparent 1.3px), linear-gradient(135deg, #e9d3a8, #d8b985); }
+  &.s-arena-gruesa   { background-image: radial-gradient(rgba(90,60,20,.3) 1.4px, transparent 1.8px), linear-gradient(135deg, #d4b07a, #bf955c); }
+  &.s-piedra-partida { background-image: radial-gradient(rgba(255,255,255,.3) 2px, transparent 2.6px), linear-gradient(135deg, #9aa1ab, #6e7681); background-size: 11px 11px, auto; }
+  &.s-piedra-bola    { background-image: radial-gradient(circle, #b7b1a6 3px, transparent 3.6px), linear-gradient(135deg, #8d8679, #6f695e); background-size: 12px 12px, auto; }
+  &.s-canto-rodado   { background-image: radial-gradient(circle, #d6cfc2 2.2px, transparent 2.8px), linear-gradient(135deg, #a69d8d, #847b6b); background-size: 9px 9px, auto; }
+  &.s-tosca          { background-image: radial-gradient(rgba(255,255,255,.25) 1px, transparent 1.4px), linear-gradient(135deg, #c9a074, #a87b4f); }
+}
+
+// Por qué Suelosur
+.landing-reasons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2rem;
+}
+.landing-reason {
+  > .ic {
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+    border-radius: 12px;
+    color: $orange-text;
+    background: $orange-soft;
+    margin-bottom: 1rem;
+  }
+  h3 { font-size: 1.0625rem; font-weight: 700; margin-bottom: 0.4rem; }
+  p { font-size: 0.9375rem; margin: 0; }
+}
+
+// Cómo trabajamos
+.landing-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+  counter-reset: none;
+  li {
+    position: relative;
+    padding: 2rem 1.75rem;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  h3 { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.4rem; }
+  p { margin: 0; font-size: 0.9375rem; }
+}
+.landing-step-num {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  margin-bottom: 1.25rem;
+  font-family: $font-mono;
+  font-weight: 600;
+  color: $l-navy;
+  background: $sand;
+}
+
+// Contacto
+.landing-cta {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 2.5rem;
+  align-items: center;
+  padding: 3.5rem;
+  border-radius: 26px;
+  color: rgba(255, 255, 255, 0.82);
+  background:
+    radial-gradient(600px 320px at 100% 0%, rgba(232, 145, 42, 0.28), transparent 60%),
+    linear-gradient(135deg, $accent 0%, $accent-darker 100%);
+  box-shadow: 0 30px 60px -30px rgba($accent-darker, 0.7);
+  h2 { color: #fff; font-size: clamp(1.75rem, 3.4vw, 2.5rem); font-weight: 800; margin-bottom: 0.5rem; }
+  p { font-size: 1.0625rem; margin-bottom: 1.75rem; }
+  &:not(:has(.landing-contact-list)) { grid-template-columns: 1fr; text-align: center; }
+}
+.landing-contact-list {
+  list-style: none;
+  padding: 1.5rem;
+  margin: 0;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    color: #fff;
+    .ic { flex-shrink: 0; color: $sand; width: 18px; height: 18px; }
+  }
+  a { color: #fff; font-weight: 600; &:hover { text-decoration: underline; } }
+}
+
+// ── Footer ─────────────────────────────────────────────────────
+.landing-footer {
+  border-top: 1px solid $border-line;
+  padding: 2.5rem 0 1.5rem;
+  background: $bg-app;
+}
+.landing-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+.landing-footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  img { border-radius: 8px; }
+  strong { display: block; color: $ink; }
+  small { color: $muted; font-size: 0.8125rem; }
+}
+.landing-footer-links {
+  display: flex;
+  gap: 1.5rem;
+  a { color: $ink-soft; font-size: 0.9375rem; &:hover { color: $accent; } }
+}
+.landing-desarrollado .desarrollado-por-logo { width: 56px; }
+.landing-copy {
+  text-align: center;
+  margin: 1.5rem 0 0;
+  font-size: 0.8125rem;
+  color: $muted;
+}
+
+// Botón flotante de WhatsApp
+.landing-wa-float {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 60;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #25d366;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.35);
+  transition: transform $dur $ease;
+  .ic { width: 28px; height: 28px; }
+  &:hover { transform: scale(1.06); color: #fff; }
+}
+
+// ── Responsive ─────────────────────────────────────────────────
+@media (max-width: 1024px) {
+  .landing-services, .landing-reasons { grid-template-columns: repeat(2, 1fr); }
+  .landing-nav { display: none; }
+  .landing-header-actions { margin-left: auto; }
+}
+
+@media (max-width: 860px) {
+  .landing-hero-inner { grid-template-columns: minmax(0, 1fr); padding-top: 3.5rem; padding-bottom: 4rem; }
+  .landing-hero-art { display: none; }
+  .landing-materials, .landing-cta { grid-template-columns: minmax(0, 1fr); }
+  .landing-steps { grid-template-columns: 1fr; }
+  .landing-cta { padding: 2.25rem 1.5rem; }
+}
+
+@media (max-width: 560px) {
+  .landing-section { padding: 4rem 0; }
+  .landing-services, .landing-reasons, .landing-material-list { grid-template-columns: 1fr; }
+  .landing-hide-sm { display: none; }
+  .landing-eyebrow { letter-spacing: 0.08em; }
+  .landing-btn { white-space: normal; text-align: center; }
+  .landing-hero-ctas .landing-btn { width: 100%; }
+  .landing-footer-inner { flex-direction: column; text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-body *, html:has(.landing-body) { scroll-behavior: auto !important; transition: none !important; }
+}

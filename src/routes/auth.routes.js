@@ -3,9 +3,10 @@ const express = require('express')
 const router  = express.Router()
 const bcrypt  = require('bcryptjs')
 const { query } = require('../config/db')
+const { inicioPorRol } = require('../utils/inicio')
 
 router.get('/login', (req, res) => {
-  if (req.session.user) return res.redirect('/')
+  if (req.session.user) return res.redirect('/inicio')
   res.render('pages/auth/login', { layout: 'layouts/auth' })
 })
 
@@ -18,12 +19,11 @@ router.post('/login', async (req, res) => {
       return res.redirect('/auth/login')
     }
     req.session.user = { id: user.id, nombre: user.nombre, usuario: user.usuario, rol: user.rol }
-    const destinos = { dueno: '/dashboard', admin_ventas: '/ventas', admin_contable: '/liquidaciones', chofer: '/hoja-de-ruta' }
     // Volver al deep-link pedido antes del login (si lo hay); si no, al inicio por rol.
     const returnTo = req.session.returnTo
     delete req.session.returnTo
     req.flash('success', `Bienvenido, ${user.nombre}`)
-    res.redirect(returnTo || destinos[user.rol] || '/ventas')
+    res.redirect(returnTo || inicioPorRol(user.rol))
   } catch (err) {
     console.error(err)
     req.flash('error', 'Error interno.')

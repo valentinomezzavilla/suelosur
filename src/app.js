@@ -111,16 +111,19 @@ const placeholder = (titulo, icono, sprint) => (req, res) =>
 app.get('/dashboard',   auth, roles('dueno'), require('./controllers/dashboard.controller').index)
 app.get('/cobranzas',   auth, roles('admin_contable','dueno'), (req, res) => res.redirect('/clientes/cuentas'))
 
-// ── Ruta raíz ────────────────────────────────────────────────────
+// ── Ruta raíz: landing pública de la empresa ─────────────────────
+// Se muestra siempre (con o sin sesión). El sistema empieza en /inicio.
 app.get('/', (req, res) => {
-  if (!req.session.user) return res.redirect('/auth/login')
-  const destinos = {
-    dueno:          '/dashboard',
-    admin_ventas:   '/ventas',
-    admin_contable: '/liquidaciones',
-    chofer:         '/hoja-de-ruta',
-  }
-  res.redirect(destinos[req.session.user.rol] || '/ventas')
+  res.render('pages/landing', {
+    layout: 'layouts/landing',
+    empresa: require('./config/empresa').datosEmpresa(),
+    alertaVezza: null, // la landing no es una pantalla del panel: no se consulta a VEZZA
+  })
+})
+
+// ── Inicio del sistema (según el rol) ────────────────────────────
+app.get('/inicio', auth, (req, res) => {
+  res.redirect(require('./utils/inicio').inicioPorRol(req.session.user.rol))
 })
 
 // ── Chrome DevTools (evita 404) ──────────────────────────────────

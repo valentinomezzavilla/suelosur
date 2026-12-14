@@ -159,7 +159,7 @@ describe('GET /vezza', () => {
   it('un error inesperado no muestra detalles: avisa y vuelve al inicio', async () => {
     Vezza.obtenerCuenta = async () => { throw new Error('select * from secreto') }
     const r = await llamar(Ctrl.index)
-    assert.equal(r.redirigio, '/')
+    assert.equal(r.redirigio, '/inicio')
     assert.deepEqual(r.flashes, [['error', 'Error al cargar tu cuenta con VEZZA.']])
   })
 })

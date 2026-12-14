@@ -6,7 +6,7 @@ const CircuitosController = {
   async index(req, res) {
     try {
       res.render('pages/circuitos/index', { titulo: 'Circuitos Logísticos', circuitos: await CircuitosModel.listar() })
-    } catch (err) { console.error(err); req.flash('error', 'Error al cargar circuitos.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error al cargar circuitos.'); res.redirect('/inicio') }
   },
 
   async nuevo(req, res) {

@@ -17,7 +17,7 @@ const AlertasController = {
         config: await Notif.getConfig(),
         filtros: { modulo: modulo || '', tipo: tipo || '', severidad: severidad || '' },
       })
-    } catch (err) { console.error(err); req.flash('error', 'Error al cargar alertas.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error al cargar alertas.'); res.redirect('/inicio') }
   },
 
   async guardarConfig(req, res) {

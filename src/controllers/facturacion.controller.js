@@ -148,7 +148,7 @@ module.exports = {
     } catch (err) {
       console.error(err)
       req.flash('error', 'Error al cargar Facturación.')
-      res.redirect('/')
+      res.redirect('/inicio')
     }
   },
 

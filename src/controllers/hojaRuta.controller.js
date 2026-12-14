@@ -169,7 +169,7 @@ const HojaRutaController = {
         hoy: data.hoy, proximos: data.proximos,
         hayEnCurso: data.hayEnCurso,
       })
-    } catch (err) { console.error(err); req.flash('error', 'Error al cargar la hoja de ruta.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error al cargar la hoja de ruta.'); res.redirect('/inicio') }
   },
 
   // Reprogramar una tarea futura para hoy

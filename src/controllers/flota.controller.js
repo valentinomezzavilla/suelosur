@@ -45,7 +45,7 @@ const FlotaController = {
         choferes: await EmpleadosModel.listarChoferes({ soloActivos: true }),
         filtros: { q: q || '', estado: estado || '', tipo: tipo || '', marca: marca || '', chofer: chofer || '' },
       })
-    } catch (err) { console.error(err); req.flash('error', 'Error al cargar la flota.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error al cargar la flota.'); res.redirect('/inicio') }
   },
 
   async disponibilidad(req, res) {

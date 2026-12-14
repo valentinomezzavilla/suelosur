@@ -105,7 +105,7 @@ const ComprasController = {
         },
         ...(await datosForm()),
       })
-    } catch (err) { console.error(err); req.flash('error', 'Error al cargar compras / pagos.'); res.redirect('/') }
+    } catch (err) { console.error(err); req.flash('error', 'Error al cargar compras / pagos.'); res.redirect('/inicio') }
   },
 
   async nueva(req, res) {

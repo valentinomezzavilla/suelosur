@@ -1,0 +1,269 @@
+<%#
+  Landing pública de Suelosur (/). Presenta la empresa y sus servicios.
+  Los datos de contacto salen de src/config/empresa.js (variables EMPRESA_*): los que no estén cargados no se muestran.
+%>
+<%
+  const e = empresa
+  // Botón principal de contacto: WhatsApp > email > teléfono > la sección de contacto
+  const contacto = e.whatsappUrl ? { href: e.whatsappUrl, externo: true }
+                 : e.email       ? { href: 'mailto:' + e.email + '?subject=' + encodeURIComponent('Pedido de presupuesto'), externo: false }
+                 : e.telefono    ? { href: 'tel:' + e.telefono.replace(/[^\d+]/g, ''), externo: false }
+                 :                 { href: '#contacto', externo: false }
+  const ext = (c) => c.externo ? ' target="_blank" rel="noopener"' : ''
+  const sistema = user ? { href: '/inicio', texto: 'Ir al sistema' } : { href: '/auth/login', texto: 'Ingresar' }
+  const iconoWhatsapp = '<svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35zM12.05 21.5h-.01a9.43 9.43 0 0 1-4.8-1.32l-.35-.2-3.57.93.95-3.48-.22-.36a9.4 9.4 0 0 1-1.44-5.02c0-5.2 4.24-9.44 9.45-9.44 2.52 0 4.89.99 6.67 2.77a9.37 9.37 0 0 1 2.76 6.68c0 5.2-4.24 9.44-9.44 9.44zm8.03-17.47A11.27 11.27 0 0 0 12.05.7C5.79.7.7 5.79.7 12.05c0 2 .52 3.95 1.52 5.67L.6 23.3l5.7-1.5a11.33 11.33 0 0 0 5.74 1.47h.01c6.26 0 11.35-5.09 11.35-11.35 0-3.03-1.18-5.88-3.32-8.02z"/></svg>'
+%>
+
+<a class="landing-skip" href="#contenido">Saltar al contenido</a>
+
+<header class="landing-header" id="arriba">
+  <div class="landing-wrap landing-header-inner">
+    <a href="/" class="landing-brand" aria-label="Suelosur, inicio">
+      <img src="/img/logo.png" alt="" width="40" height="40">
+      <span class="landing-brand-text">Suelo<span>sur</span></span>
+    </a>
+    <nav class="landing-nav" aria-label="Secciones">
+      <a href="#servicios">Servicios</a>
+      <a href="#materiales">Materiales</a>
+      <a href="#como-trabajamos">Cómo trabajamos</a>
+      <a href="#contacto">Contacto</a>
+    </nav>
+    <div class="landing-header-actions">
+      <a href="<%= sistema.href %>" class="landing-btn landing-btn-ghost"><%- icon('user', { size: 16 }) %><span><%= sistema.texto %></span></a>
+      <a href="<%= contacto.href %>" class="landing-btn landing-btn-primary landing-hide-sm"<%- ext(contacto) %>>Pedir presupuesto</a>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <%# ── Hero ───────────────────────────────────────────────── %>
+  <section class="landing-hero">
+    <div class="landing-wrap landing-hero-inner">
+      <div class="landing-hero-copy">
+        <p class="landing-eyebrow">Áridos · Contenedores · Movimiento de suelo</p>
+        <h1 class="landing-title">Todo lo que tu obra necesita, <span>desde el suelo</span>.</h1>
+        <p class="landing-lead">
+          En Suelosur abastecemos obras, empresas constructoras y particulares: vendemos áridos con entrega en obra,
+          alquilamos contenedores y maquinaria, y hacemos el movimiento de suelo para que tu proyecto arranque bien.
+        </p>
+        <div class="landing-hero-ctas">
+          <a href="<%= contacto.href %>" class="landing-btn landing-btn-primary landing-btn-lg"<%- ext(contacto) %>>
+            <% if (e.whatsappUrl) { %><%- iconoWhatsapp %><% } %>
+            <span>Pedir presupuesto</span>
+          </a>
+          <a href="#servicios" class="landing-btn landing-btn-light landing-btn-lg">Ver servicios <%- icon('arrowDown', { size: 16 }) %></a>
+        </div>
+        <ul class="landing-hero-facts">
+          <li><%- icon('truck', { size: 18 }) %> Flota propia</li>
+          <li><%- icon('mapPin', { size: 18 }) %> Entrega en obra</li>
+          <li><%- icon('fileText', { size: 18 }) %> Remito firmado en cada entrega</li>
+        </ul>
+      </div>
+
+      <div class="landing-hero-art" aria-hidden="true">
+        <div class="landing-strata">
+          <div class="landing-strata-sky">
+            <img src="/img/logo.png" alt="" width="96" height="96">
+          </div>
+          <div class="landing-strata-layer l1"><span>Tosca</span></div>
+          <div class="landing-strata-layer l2"><span>Arena</span></div>
+          <div class="landing-strata-layer l3"><span>Piedra partida</span></div>
+          <div class="landing-strata-layer l4"><span>Canto rodado</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <%# ── Servicios ──────────────────────────────────────────── %>
+  <section class="landing-section" id="servicios">
+    <div class="landing-wrap">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">Servicios</p>
+        <h2>Un solo proveedor para toda la obra</h2>
+        <p>Coordinamos materiales, equipos y logística para que no tengas que llamar a cinco empresas distintas.</p>
+      </div>
+
+      <div class="landing-services">
+        <article class="landing-service">
+          <div class="landing-service-icon"><%- icon('layers', { size: 26 }) %></div>
+          <h3>Venta de áridos</h3>
+          <p>Arena, piedra, canto rodado y tosca por metro cúbico. Retirás en cantera o te lo llevamos a la obra con nuestros camiones.</p>
+          <ul>
+            <li><%- icon('check', { size: 15 }) %> Retiro en cantera o entrega con viaje</li>
+            <li><%- icon('check', { size: 15 }) %> Cargas para obras chicas y grandes</li>
+          </ul>
+        </article>
+
+        <article class="landing-service">
+          <div class="landing-service-icon"><%- icon('box', { size: 26 }) %></div>
+          <h3>Alquiler de contenedores</h3>
+          <p>Contenedores para escombros y residuos de obra. Lo colocamos donde lo necesitás y lo retiramos cuando está lleno.</p>
+          <ul>
+            <li><%- icon('check', { size: 15 }) %> Colocación y retiro coordinados</li>
+            <li><%- icon('check', { size: 15 }) %> Recambio para obras en curso</li>
+          </ul>
+        </article>
+
+        <article class="landing-service">
+          <div class="landing-service-icon"><%- icon('tool', { size: 26 }) %></div>
+          <h3>Alquiler de maquinaria</h3>
+          <p>Minicargadoras tipo Bobcat para limpieza de terreno, carga, nivelación y trabajos en espacios reducidos.</p>
+          <ul>
+            <li><%- icon('check', { size: 15 }) %> Ideal para espacios reducidos</li>
+            <li><%- icon('check', { size: 15 }) %> Equipos con mantenimiento al día</li>
+          </ul>
+        </article>
+
+        <article class="landing-service">
+          <div class="landing-service-icon"><%- icon('hardhat', { size: 26 }) %></div>
+          <h3>Movimiento de suelo</h3>
+          <p>Preparamos el terreno: excavaciones, rellenos, nivelación y compactación para bases, plateas y accesos.</p>
+          <ul>
+            <li><%- icon('check', { size: 15 }) %> Relleno con tosca y nivelación</li>
+            <li><%- icon('check', { size: 15 }) %> Retiro de tierra y escombro</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <%# ── Materiales ─────────────────────────────────────────── %>
+  <section class="landing-section landing-section-alt" id="materiales">
+    <div class="landing-wrap landing-materials">
+      <div class="landing-section-head landing-section-head-left">
+        <p class="landing-eyebrow">Materiales</p>
+        <h2>Áridos para cada etapa de la obra</h2>
+        <p>Desde la base del terreno hasta las terminaciones. ¿No sabés cuánto necesitás? Contanos el trabajo y te ayudamos a calcularlo.</p>
+        <a href="<%= contacto.href %>" class="landing-btn landing-btn-primary"<%- ext(contacto) %>>Consultar precio y disponibilidad</a>
+      </div>
+      <ul class="landing-material-list">
+        <li><span class="landing-swatch s-arena-fina"></span><div><strong>Arena fina</strong><small>Revoques y terminaciones</small></div></li>
+        <li><span class="landing-swatch s-arena-gruesa"></span><div><strong>Arena gruesa</strong><small>Hormigón, mezclas y contrapisos</small></div></li>
+        <li><span class="landing-swatch s-piedra-partida"></span><div><strong>Piedra partida</strong><small>Hormigón estructural y bases</small></div></li>
+        <li><span class="landing-swatch s-piedra-bola"></span><div><strong>Piedra bola</strong><small>Drenajes y cimientos</small></div></li>
+        <li><span class="landing-swatch s-canto-rodado"></span><div><strong>Canto rodado</strong><small>Hormigón, drenajes y paisajismo</small></div></li>
+        <li><span class="landing-swatch s-tosca"></span><div><strong>Tosca</strong><small>Rellenos, nivelación y caminos</small></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <%# ── Por qué Suelosur ───────────────────────────────────── %>
+  <section class="landing-section">
+    <div class="landing-wrap">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">Por qué Suelosur</p>
+        <h2>Cumplimos con lo que acordamos</h2>
+      </div>
+      <div class="landing-reasons">
+        <div class="landing-reason">
+          <%- icon('truck', { size: 22 }) %>
+          <h3>Flota y equipos propios</h3>
+          <p>Camiones, contenedores y maquinaria propios: no dependemos de terceros para cumplir con tu entrega.</p>
+        </div>
+        <div class="landing-reason">
+          <%- icon('clock', { size: 22 }) %>
+          <h3>Entregas coordinadas</h3>
+          <p>Organizamos los viajes por zona para llegar a tu obra el día acordado.</p>
+        </div>
+        <div class="landing-reason">
+          <%- icon('clipboard', { size: 22 }) %>
+          <h3>Todo documentado</h3>
+          <p>Cada entrega lleva su remito firmado, así sabés exactamente qué material llegó y cuándo.</p>
+        </div>
+        <div class="landing-reason">
+          <%- icon('creditCard', { size: 22 }) %>
+          <h3>Cuenta corriente</h3>
+          <p>Para empresas y clientes frecuentes: trabajamos con cuenta corriente, facturación y distintos medios de pago.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <%# ── Cómo trabajamos ────────────────────────────────────── %>
+  <section class="landing-section landing-section-dark" id="como-trabajamos">
+    <div class="landing-wrap">
+      <div class="landing-section-head">
+        <p class="landing-eyebrow">Cómo trabajamos</p>
+        <h2>De la consulta a la obra, en tres pasos</h2>
+      </div>
+      <ol class="landing-steps">
+        <li>
+          <span class="landing-step-num">1</span>
+          <h3>Consultás</h3>
+          <p>Contanos qué necesitás, cuánto y dónde. Te pasamos precio y disponibilidad.</p>
+        </li>
+        <li>
+          <span class="landing-step-num">2</span>
+          <h3>Coordinamos</h3>
+          <p>Acordamos el día de entrega, la colocación del contenedor o el trabajo de máquina.</p>
+        </li>
+        <li>
+          <span class="landing-step-num">3</span>
+          <h3>Cumplimos</h3>
+          <p>Llegamos a la obra, entregamos y firmás el remito. Simple.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <%# ── Contacto ───────────────────────────────────────────── %>
+  <section class="landing-section" id="contacto">
+    <div class="landing-wrap">
+      <div class="landing-cta">
+        <div class="landing-cta-copy">
+          <h2>¿Arrancás una obra?</h2>
+          <p>Pedinos un presupuesto sin compromiso.</p>
+          <a href="<%= contacto.href %>" class="landing-btn landing-btn-orange landing-btn-lg"<%- ext(contacto) %>>
+            <% if (e.whatsappUrl) { %><%- iconoWhatsapp %><span>Escribinos por WhatsApp</span><% } else { %><span>Pedir presupuesto</span><% } %>
+          </a>
+        </div>
+        <% if (e.whatsapp || e.telefono || e.email || e.direccion || e.zona || e.horario) { %>
+        <ul class="landing-contact-list">
+          <% if (e.telefono) { %>
+            <li><%- icon('phone', { size: 18 }) %><a href="tel:<%= e.telefono.replace(/[^\d+]/g, '') %>"><%= e.telefono %></a></li>
+          <% } %>
+          <% if (e.whatsappUrl) { %>
+            <li><%- iconoWhatsapp %><a href="<%= e.whatsappUrl %>" target="_blank" rel="noopener">WhatsApp</a></li>
+          <% } %>
+          <% if (e.email) { %>
+            <li><%- icon('mail', { size: 18 }) %><a href="mailto:<%= e.email %>"><%= e.email %></a></li>
+          <% } %>
+          <% if (e.direccion) { %>
+            <li><%- icon('mapPin', { size: 18 }) %><span><%= e.direccion %></span></li>
+          <% } %>
+          <% if (e.zona) { %>
+            <li><%- icon('navigation', { size: 18 }) %><span><%= e.zona %></span></li>
+          <% } %>
+          <% if (e.horario) { %>
+            <li><%- icon('clock', { size: 18 }) %><span><%= e.horario %></span></li>
+          <% } %>
+        </ul>
+        <% } %>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="landing-footer">
+  <div class="landing-wrap landing-footer-inner">
+    <div class="landing-footer-brand">
+      <img src="/img/logo.png" alt="" width="32" height="32">
+      <div>
+        <strong><%= e.nombre %></strong>
+        <small>Áridos · Contenedores · Movimiento de suelo</small>
+      </div>
+    </div>
+    <nav class="landing-footer-links" aria-label="Pie de página">
+      <a href="#servicios">Servicios</a>
+      <a href="#contacto">Contacto</a>
+      <a href="<%= sistema.href %>">Acceso al sistema</a>
+    </nav>
+    <%- include('../partials/desarrollado_por', { clase: 'landing-desarrollado' }) %>
+  </div>
+  <p class="landing-copy">© <%= new Date().getFullYear() %> <%= e.nombre %>. Todos los derechos reservados.</p>
+</footer>
+
+<% if (e.whatsappUrl) { %>
+<a href="<%= e.whatsappUrl %>" class="landing-wa-float" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp"><%- iconoWhatsapp %></a>
+<% } %>
