@@ -135,6 +135,7 @@ describe('pago de combustible que impacta en el camión', () => {
 
   it('la deuda con la estación queda en cero (la carga suma, el pago resta)', async () => {
     const c = await EstacionesModel.cuenta(estacion)
+    assert.equal(c.movimientos.length, 1, 'una sola fila por carga')
     assert.equal(c.debe, 90000)
     assert.equal(c.haber, 90000)
     assert.equal(c.saldo, 0)

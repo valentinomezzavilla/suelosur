@@ -2,7 +2,6 @@
   const money = (n) => '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })
   const saldoTxt = (s) => s < -0.005 ? money(-s) + ' a favor' : money(s)
   const ORIGEN = {
-    carga:         ['Carga',              'badge-en-transito'],
     cargo:         ['Cargo manual',       'badge-alerta'],
     ajuste:        ['Ajuste',             'badge-pendiente'],
     pago:          ['Pago',               'badge-activo'],
@@ -10,6 +9,11 @@
   }
   const METODO = { efectivo: 'Efectivo', transferencia: 'Transferencia', cheque: 'Cheque', echeq: 'Echeq', otros: 'Otros' }
   const conPeriodo = !!(filtros.desde || filtros.hasta)
+  const num = (n) => Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })
+  const recientes = cuenta.movimientos.slice().reverse()   // lo último primero
+  const cargas = recientes.filter(m => m.origen === 'carga')
+  const otros = recientes.filter(m => m.origen !== 'carga')
+  const linkCompras = (m) => `/compras?preset=rango&fechaDesde=${dia(m.fecha)}&fechaHasta=${dia(m.fecha)}&proveedor=${estacion.id}`
   const dia = (f) => String(f || '').slice(0, 10)
 %>
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -20,11 +24,8 @@
   </div>
 </div>
 
-<div class="stat-cards mb-3" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-  <div class="stat-card <%= total.saldo > 0.005 ? 'stat-card--warning' : 'stat-card--success' %>"><div class="stat-card__body"><span class="stat-card__value"><%= saldoTxt(total.saldo) %></span><span class="stat-card__label">Deuda actual</span></div></div>
-  <div class="stat-card stat-card--neutral"><div class="stat-card__body"><span class="stat-card__value"><%= money(cuenta.debe) %></span><span class="stat-card__label">Cargas y cargos<%= conPeriodo ? ' del período' : '' %></span></div></div>
-  <div class="stat-card stat-card--info"><div class="stat-card__body"><span class="stat-card__value"><%= money(cuenta.haber) %></span><span class="stat-card__label">Pagado / derivado<%= conPeriodo ? ' en el período' : '' %></span></div></div>
-</div>
+<%- include('../../partials/estaciones_cifras', { t: cuenta, periodo: conPeriodo ? ' del período' : '',
+      deuda: { texto: saldoTxt(total.saldo), tono: total.saldo > 0.005 ? 'danger' : 'success', rotulo: 'Deuda actual' } }) %>
 
 <div class="row g-3 mb-3">
   <div class="col-lg-6">
@@ -40,7 +41,7 @@
           <div class="col-md-9"><label class="form-label">Detalle</label><input type="text" name="descripcion" maxlength="200" class="form-control form-control-sm" placeholder="Ej.: factura 0003-0001234"></div>
           <div class="col-md-3"><button class="btn btn-sm btn-naranja w-100">Registrar pago</button></div>
         </form>
-        <small class="text-muted">Queda también en Compras / Pagos (categoría Combustible). Las transferencias de clientes derivadas a la estación se descuentan solas.</small>
+        <small class="text-muted">Queda también en Compras / Pagos (categoría Combustible). Baja la deuda total; para marcar una carga puntual como pagada, usá «Pagar» en Compras / Pagos (no hagas las dos cosas por la misma carga).</small>
       </div>
     </div>
   </div>
@@ -75,38 +76,64 @@
   </div>
 </div></form>
 
-<div class="card shadow-sm">
+<div class="card shadow-sm mb-3">
+  <div class="card-header bg-white fw-semibold">Cargas de combustible (<%= cargas.length %>)</div>
   <div class="card-body p-0">
     <table class="table table-hover align-middle mb-0">
-      <thead>
-        <tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="text-end">Debe</th><th class="text-end">Pagado</th><th class="text-end">Saldo</th><th></th></tr>
-      </thead>
+      <thead><tr><th>Fecha</th><th>Estado</th><th>Detalle</th><th class="text-end">Litros</th><th class="text-end">Importe</th><th></th></tr></thead>
+      <tbody>
+        <% if (!cargas.length) { %>
+        <tr><td colspan="6" class="text-center text-muted p-4">Sin cargas<%= conPeriodo ? ' en el período' : '' %>.</td></tr>
+        <% } %>
+        <% cargas.forEach(m => { const pagada = m.estado === 'pagada' %>
+        <tr>
+          <td><small><%= formatFecha(m.fecha) %></small></td>
+          <td><span class="badge rounded-pill <%= pagada ? 'badge-activo' : 'badge-alerta' %>"><%= pagada ? 'Pagada' : 'Pendiente' %></span></td>
+          <td><small><%= m.descripcion || '—' %><%= pagada && METODO[m.metodo_pago] ? ' · ' + METODO[m.metodo_pago] : '' %></small></td>
+          <td class="text-end"><%= m.litros ? num(m.litros) : '—' %></td>
+          <td class="text-end fw-semibold"><%= money(m.debe) %></td>
+          <td class="text-end text-nowrap">
+            <% if (m.id_vehiculo) { %>
+            <a href="/flota/<%= m.id_vehiculo %>?tab=combustible" class="btn btn-sm btn-outline-secondary" title="Ver en el camión"><%- icon('truck', { size: 14 }) %></a>
+            <% } %>
+            <% if (m.id_egreso) { %>
+            <a href="/compras/<%= m.id_egreso %>/editar" class="btn btn-sm btn-outline-secondary" title="Ver / editar en Compras / Pagos"><%- icon('edit', { size: 14 }) %></a>
+            <% } %>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white fw-semibold">Pagos a cuenta, cargos y ajustes (<%= otros.length %>)</div>
+  <div class="card-body p-0">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="text-end">Suma deuda</th><th class="text-end">Baja deuda</th><th></th></tr></thead>
       <tbody>
         <% if (filtros.desde) { %>
-        <tr class="table-light"><td colspan="5"><small class="text-muted">Saldo anterior al <%= formatFecha(filtros.desde) %></small></td>
-          <td class="text-end fw-semibold"><%= saldoTxt(cuenta.saldoAnterior) %></td><td></td></tr>
+        <tr class="table-light"><td colspan="6"><small class="text-muted">Deuda anterior al <%= formatFecha(filtros.desde) %>: <strong><%= saldoTxt(cuenta.saldoAnterior) %></strong></small></td></tr>
         <% } %>
-        <% if (!cuenta.movimientos.length) { %>
-        <tr><td colspan="7" class="text-center text-muted p-4">Sin movimientos<%= conPeriodo ? ' en el período' : '' %>.</td></tr>
+        <% if (!otros.length) { %>
+        <tr><td colspan="6" class="text-center text-muted p-4">Sin movimientos<%= conPeriodo ? ' en el período' : '' %>.</td></tr>
         <% } %>
-        <% cuenta.movimientos.forEach(m => { const o = ORIGEN[m.origen] || [m.origen, 'badge-pendiente'] %>
+        <% otros.forEach(m => { const o = ORIGEN[m.origen] %>
         <tr>
           <td><small><%= formatFecha(m.fecha) %></small></td>
           <td><span class="badge rounded-pill <%= o[1] %>"><%= o[0] %></span></td>
-          <td><small><%= m.descripcion %><%= m.metodo_pago && METODO[m.metodo_pago] ? ' · ' + METODO[m.metodo_pago] : '' %></small></td>
+          <td><small><%= m.descripcion %><%= METODO[m.metodo_pago] ? ' · ' + METODO[m.metodo_pago] : '' %></small></td>
           <td class="text-end"><%= m.debe ? money(m.debe) : '' %></td>
           <td class="text-end text-success"><%= m.haber ? money(m.haber) : '' %></td>
-          <td class="text-end fw-semibold"><%= saldoTxt(m.saldo) %></td>
           <td class="text-end">
-            <% if (m.origen === 'cargo' || m.origen === 'ajuste') { %>
+            <% if (m.id_egreso) { %>
+            <a href="<%= linkCompras(m) %>" class="btn btn-sm btn-outline-secondary" title="Ver en Compras / Pagos"><%- icon('receipt', { size: 14 }) %></a>
+            <% } else { %>
             <form action="/proveedores/estaciones/<%= estacion.id %>/movimiento/<%= m.id %>/eliminar" method="POST" class="d-inline"
                   onsubmit="return confirm('¿Eliminar este movimiento de <%= money(m.debe || m.haber) %>?')">
               <button class="btn btn-sm btn-outline-danger" title="Eliminar"><%- icon('trash', { size: 14 }) %></button>
             </form>
-            <% } else if (m.origen === 'carga' && m.id_vehiculo) { %>
-            <a href="/flota/<%= m.id_vehiculo %>?tab=combustible" class="btn btn-sm btn-outline-secondary" title="Ver en el camión"><%- icon('truck', { size: 14 }) %></a>
-            <% } else if (m.origen === 'pago' || m.origen === 'transferencia') { %>
-            <a href="/compras?preset=rango&fechaDesde=<%= dia(m.fecha) %>&fechaHasta=<%= dia(m.fecha) %>&proveedor=<%= estacion.id %>" class="btn btn-sm btn-outline-secondary" title="Ver en Compras / Pagos"><%- icon('receipt', { size: 14 }) %></a>
             <% } %>
           </td>
         </tr>

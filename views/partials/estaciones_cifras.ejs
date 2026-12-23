@@ -1,0 +1,21 @@
+<%# Tarjetas de estaciones de servicio. deuda: { texto, tono, rotulo }; t: cifras (EstacionesModel); periodo: agregado al rótulo -%>
+<%
+  const plataC = (n) => '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })
+  const numC = (n) => Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })
+  const tarjetas = [
+    [deuda.tono, 'dollar',      deuda.texto,              deuda.rotulo],
+    ['neutral',  'truck',       numC(t.cargas),           'Cargas' + periodo + ' · ' + plataC(t.cargasMonto)],
+    ['success',  'checkCircle', numC(t.pagadas),          'Cargas pagadas · ' + plataC(t.pagadasMonto)],
+    ['warning',  'clock',       numC(t.pendientes),       'Cargas pendientes · ' + plataC(t.pendientesMonto)],
+    ['info',     'layers',      numC(t.litros) + ' l',    'Litros cargados' + (t.sinLitros ? ' · ' + t.sinLitros + ' carga(s) sin litros' : '')],
+    ['info',     'chart',       t.litros ? plataC(t.montoConLitros / t.litros) : '—', 'Precio promedio por litro'],
+    ['neutral',  'users',       numC(t.terceros),         'Cargas a terceros · ' + plataC(t.tercerosMonto)],
+    ['success',  'receipt',     plataC(t.pagosCuenta),    'Pagos a cuenta y ajustes'],
+  ]
+%>
+<div class="stat-cards mb-3">
+  <% tarjetas.forEach(([tono, icono, valor, rotulo]) => { %>
+  <div class="stat-card stat-card--<%= tono %>"><div class="stat-card__icon"><%- icon(icono, { size: 20 }) %></div>
+    <div class="stat-card__body"><span class="stat-card__value"><%= valor %></span><span class="stat-card__label"><%= rotulo %></span></div></div>
+  <% }) %>
+</div>

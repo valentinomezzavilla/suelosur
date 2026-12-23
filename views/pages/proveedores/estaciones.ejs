@@ -8,15 +8,13 @@
 </div>
 
 <div class="card shadow-sm mb-3"><div class="card-body py-2 small text-muted">
-  La deuda con cada estación suma las <strong>cargas de combustible</strong> hechas ahí (Flota → camión → Combustible) y los
-  <strong>cargos manuales</strong>, y resta los <strong>pagos</strong> y las <strong>transferencias de clientes derivadas</strong> a la estación
-  ("Destinado a tercero" → Combustible). Una estación es un proveedor con la marca "Estación de servicio".
+  Deuda = <strong>cargas pendientes</strong> + <strong>cargos manuales</strong> − <strong>pagos a cuenta</strong> (pagos a la estación que no son
+  de una carga puntual, transferencias de clientes derivadas y ajustes a favor). Cuentan todas las cargas de Compras / Pagos y de Flota,
+  también las de terceros. Una estación es un proveedor con la marca "Estación de servicio".
 </div></div>
 
-<div class="stat-cards mb-3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-  <div class="stat-card stat-card--warning"><div class="stat-card__body"><span class="stat-card__value"><%= money(totalDeuda) %></span><span class="stat-card__label">Deuda total con estaciones</span></div></div>
-  <div class="stat-card stat-card--info"><div class="stat-card__body"><span class="stat-card__value"><%= estaciones.length %></span><span class="stat-card__label">Estaciones</span></div></div>
-</div>
+<%- include('../../partials/estaciones_cifras', { t: totales, periodo: '',
+      deuda: { texto: money(totalDeuda), tono: totalDeuda > 0.005 ? 'danger' : 'success', rotulo: 'Deuda total · ' + estaciones.length + ' estación(es)' } }) %>
 
 <div class="card shadow-sm">
   <div class="card-body p-0">
@@ -27,8 +25,11 @@
       <thead>
         <tr>
           <th>Estación</th>
-          <th class="text-end">Cargas / cargos</th>
-          <th class="text-end">Pagado / derivado</th>
+          <th class="text-end">Cargas</th>
+          <th class="text-end">Pagadas</th>
+          <th class="text-end">Pendientes</th>
+          <th class="text-end">Cargos manuales</th>
+          <th class="text-end">Pagos a cuenta</th>
           <th class="text-end">Deuda</th>
           <th>Último movimiento</th>
           <th class="text-center">Cuenta</th>
@@ -39,8 +40,11 @@
         <tr class="<%= !e.activo ? 'text-muted' : '' %>">
           <td class="fw-semibold"><%= e.nombre %><% if (!e.activo) { %> <span class="badge rounded-pill badge-alerta ms-1">Inactiva</span><% } %>
             <% if (e.cuit) { %><br><small class="text-muted"><%= e.cuit %></small><% } %></td>
-          <td class="text-end"><%= money(e.debe) %></td>
-          <td class="text-end"><%= money(e.haber) %></td>
+          <% [[e.cargas, e.cargasMonto], [e.pagadas, e.pagadasMonto], [e.pendientes, e.pendientesMonto]].forEach(([n, monto]) => { %>
+          <td class="text-end"><%= n %><br><small class="text-muted"><%= money(monto) %></small></td>
+          <% }) %>
+          <td class="text-end"><%= money(e.cargos) %></td>
+          <td class="text-end"><%= money(e.pagosCuenta) %></td>
           <td class="text-end fw-bold <%= e.saldo > 0.005 ? 'text-danger' : (e.saldo < -0.005 ? 'text-success' : 'text-muted') %>">
             <%= e.saldo < -0.005 ? money(-e.saldo) + ' a favor' : money(e.saldo) %></td>
           <td><small class="text-muted"><%= e.ultimo_movimiento ? formatFecha(e.ultimo_movimiento) : '—' %></small></td>

@@ -5,6 +5,11 @@ const EgresosModel    = require('../models/egresos.model')
 const fechaISO = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : ''
 const METODOS = ['efectivo', 'transferencia', 'cheque', 'echeq', 'otros']
 
+// Suma de las cifras de todas las estaciones (las tarjetas del inicio del módulo)
+const CIFRAS = ['cargas', 'cargasMonto', 'pagadas', 'pagadasMonto', 'pendientes', 'pendientesMonto', 'terceros', 'tercerosMonto',
+                'litros', 'montoConLitros', 'sinLitros', 'pagosCuenta']
+const sumarCifras = (estaciones) => Object.fromEntries(CIFRAS.map(k => [k, estaciones.reduce((a, e) => a + e[k], 0)]))
+
 const EstacionesController = {
 
   async index(req, res) {
@@ -13,6 +18,7 @@ const EstacionesController = {
       res.render('pages/proveedores/estaciones', {
         titulo: 'Estaciones de servicio', estaciones,
         totalDeuda: estaciones.reduce((a, e) => a + Math.max(e.saldo, 0), 0),
+        totales: sumarCifras(estaciones),
         filtros: { inactivas: req.query.inactivas === '1' },
       })
     } catch (err) { console.error(err); req.flash('error', 'Error al cargar las estaciones.'); res.redirect('/proveedores') }
