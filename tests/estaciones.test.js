@@ -169,4 +169,33 @@ describe('estaciones de servicio', () => {
     assert.equal(html.match(/F-UNICA/g).length, 1)
     assert.match(html, new RegExp(`Cargas de combustible \\(${c.cargas}\\)`))
   })
+
+  it('busca por N° de factura o remito dentro de la estación, sin cambiar las cifras', async () => {
+    await llamar(ComprasController, 'crear', { user, body: { categoria: 'combustible', fecha: '2026-11-03', monto: '1000', litros: '1', metodo_pago: 'efectivo',
+      id_proveedor: String(ypf), id_vehiculo: 'otro', id_chofer: 'otro', pendiente_pago: '1', nro_factura: '0003-00076282', nro_remito: 'R-5566' } })
+    const ver = async (query) => { const v = await llamar(EstacionesController, 'cuenta', { user, params: { id: ypf }, query }); return { ...v, html: await renderVista(v.vista, v.data) } }
+    for (const buscar of ['76282', '0003 00076282', 'r5566']) {
+      const v = await ver({ buscar })
+      assert.deepEqual(v.data.encontrados.filter(m => m.origen === 'carga').map(m => m.nro_factura), ['0003-00076282'], buscar)
+      assert.match(v.html, new RegExp(`Cargas de combustible \\(1 de ${v.data.cuenta.cargas}\\)`))
+    }
+    assert.deepEqual((await ver({ buscar: 'factura 123' })).data.encontrados.map(m => m.origen), ['pago'])
+    assert.equal((await ver({ buscar: '76282', hasta: '2026-10-31' })).data.encontrados.length, 0)
+    assert.match((await ver({ buscar: '<b>x' })).html, /con la factura o el remito «&lt;b&gt;x»/)
+    const todo = await ver({})
+    assert.equal(todo.data.encontrados.length, todo.data.cuenta.movimientos.length)
+  })
+
+  it('el inicio filtra las cifras por fecha; la deuda sigue siendo la actual', async () => {
+    const ver = async (query) => { const v = await llamar(EstacionesController, 'index', { user, query }); return { ...v, e: v.data.estaciones.find(x => Number(x.id) === Number(ypf)) } }
+    const todo = await ver({}), nov = await ver({ desde: '2026-11-01', hasta: '2026-11-30' })
+    assert.equal(nov.e.cargas, 1)
+    assert.equal(nov.e.pendientesMonto, 1000)
+    assert.equal(nov.e.saldo, todo.e.saldo)
+    assert.ok(todo.e.cargas > 1)
+    const html = await renderVista(nov.vista, nov.data)
+    assert.match(html, /name="desde"[^>]*value="2026-11-01"/)
+    assert.match(html, new RegExp(`/proveedores/estaciones/${ypf}\\?desde=2026-11-01&amp;hasta=2026-11-30`))
+    assert.equal((await ver({ desde: 'cualquiera' })).e.cargas, todo.e.cargas)
+  })
 })

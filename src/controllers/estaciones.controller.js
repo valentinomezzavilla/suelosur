@@ -2,6 +2,8 @@
 const EstacionesModel = require('../models/estaciones.model')
 const EgresosModel    = require('../models/egresos.model')
 
+const { resolverPeriodo } = require('../utils/periodos')
+
 const fechaISO = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : ''
 const METODOS = ['efectivo', 'transferencia', 'cheque', 'echeq', 'otros']
 
@@ -10,16 +12,24 @@ const CIFRAS = ['cargas', 'cargasMonto', 'pagadas', 'pagadasMonto', 'pendientes'
                 'litros', 'montoConLitros', 'sinLitros', 'pagosCuenta']
 const sumarCifras = (estaciones) => Object.fromEntries(CIFRAS.map(k => [k, estaciones.reduce((a, e) => a + e[k], 0)]))
 
+// Accesos rápidos del filtro de fechas
+const periodosRapidos = () => [{ etiqueta: 'Todo', desde: '', hasta: '' },
+  ...[['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes']].map(([preset, etiqueta]) => {
+    const { desde, hasta } = resolverPeriodo({ preset })
+    return { etiqueta, desde, hasta }
+  })]
+
 const EstacionesController = {
 
   async index(req, res) {
     try {
-      const estaciones = await EstacionesModel.resumen({ incluirInactivas: req.query.inactivas === '1' })
+      const filtros = { desde: fechaISO(req.query.desde), hasta: fechaISO(req.query.hasta), inactivas: req.query.inactivas === '1' }
+      const estaciones = await EstacionesModel.resumen({ incluirInactivas: filtros.inactivas, desde: filtros.desde, hasta: filtros.hasta })
       res.render('pages/proveedores/estaciones', {
         titulo: 'Estaciones de servicio', estaciones,
         totalDeuda: estaciones.reduce((a, e) => a + Math.max(e.saldo, 0), 0),
         totales: sumarCifras(estaciones),
-        filtros: { inactivas: req.query.inactivas === '1' },
+        filtros, periodos: periodosRapidos(),
       })
     } catch (err) { console.error(err); req.flash('error', 'Error al cargar las estaciones.'); res.redirect('/proveedores') }
   },
@@ -28,10 +38,12 @@ const EstacionesController = {
     try {
       const estacion = await EstacionesModel.obtener(req.params.id)
       if (!estacion) { req.flash('error', 'La estación no existe (o el proveedor no está marcado como estación de servicio).'); return res.redirect('/proveedores/estaciones') }
-      const filtros = { desde: fechaISO(req.query.desde), hasta: fechaISO(req.query.hasta) }
+      const filtros = { desde: fechaISO(req.query.desde), hasta: fechaISO(req.query.hasta), buscar: String(req.query.buscar || '').trim().slice(0, 60) }
+      const cuenta = await EstacionesModel.cuenta(estacion.id, { desde: filtros.desde || null, hasta: filtros.hasta || null })
       res.render('pages/proveedores/estacion_cuenta', {
         titulo: 'Estaciones de servicio', estacion, filtros,
-        cuenta: await EstacionesModel.cuenta(estacion.id, { desde: filtros.desde || null, hasta: filtros.hasta || null }),
+        cuenta, periodos: periodosRapidos(),
+        encontrados: EstacionesModel.buscarComprobante(cuenta.movimientos, filtros.buscar),
         total: await EstacionesModel.cuenta(estacion.id),
       })
     } catch (err) { console.error(err); req.flash('error', 'Error al cargar la cuenta.'); res.redirect('/proveedores/estaciones') }

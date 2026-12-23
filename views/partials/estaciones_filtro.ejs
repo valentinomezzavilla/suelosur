@@ -1,0 +1,25 @@
+<%# Filtro de estaciones de servicio. base: url sin query; filtros: { desde, hasta, buscar, inactivas }; periodos: accesos rápidos; conBusqueda: muestra el buscador de comprobantes -%>
+<%
+  const otrosF = { buscar: filtros.buscar, inactivas: filtros.inactivas ? '1' : '' }
+  const ancla = conBusqueda ? '#filtro' : ''   // en la estación el filtro está a mitad de página: que no vuelva arriba
+  const url = (f) => { const q = consulta({ ...otrosF, ...f }); return base + (q ? '?' + q : '') + ancla }
+%>
+<div class="periodo-chips" id="filtro" style="scroll-margin-top:72px">
+  <% periodos.forEach(p => { const activo = p.desde === filtros.desde && p.hasta === filtros.hasta %>
+  <a href="<%= url({ desde: p.desde, hasta: p.hasta }) %>" class="periodo-chip <%= activo ? 'is-active' : '' %>"><%= p.etiqueta %></a>
+  <% }) %>
+</div>
+<form method="GET" action="<%= base + ancla %>" class="card shadow-sm mb-3"><div class="card-body py-2">
+  <% if (filtros.inactivas) { %><input type="hidden" name="inactivas" value="1"><% } %>
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label" for="filtroDesde">Desde</label><input type="date" name="desde" id="filtroDesde" value="<%= filtros.desde %>" class="form-control form-control-sm"></div>
+    <div class="col-md-3"><label class="form-label" for="filtroHasta">Hasta</label><input type="date" name="hasta" id="filtroHasta" value="<%= filtros.hasta %>" class="form-control form-control-sm"></div>
+    <% if (conBusqueda) { %>
+    <div class="col-md-3"><label class="form-label" for="filtroBuscar">N° de factura o remito</label><input type="search" name="buscar" id="filtroBuscar" maxlength="60" value="<%= filtros.buscar %>" class="form-control form-control-sm" placeholder="Ej.: 76282"></div>
+    <% } %>
+    <div class="col-auto">
+      <button class="btn btn-sm btn-naranja">Filtrar</button>
+      <% if (filtros.desde || filtros.hasta || filtros.buscar) { %><a href="<%= base + (filtros.inactivas ? '?inactivas=1' : '') + ancla %>" class="btn btn-sm btn-outline-secondary ms-1">Limpiar</a><% } %>
+    </div>
+  </div>
+</div></form>
