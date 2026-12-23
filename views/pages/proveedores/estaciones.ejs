@@ -1,4 +1,6 @@
 <% const money = (n) => '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 }) %>
+<% const conPeriodo = !!(filtros.desde || filtros.hasta)
+   const periodoQ = consulta({ desde: filtros.desde, hasta: filtros.hasta }) %>
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4 class="fw-bold mb-0 text-dark-title"><%- icon('truck', { size: 18 }) %> Estaciones de servicio</h4>
   <div class="d-flex gap-2">
@@ -13,8 +15,10 @@
   también las de terceros. Una estación es un proveedor con la marca "Estación de servicio".
 </div></div>
 
-<%- include('../../partials/estaciones_cifras', { t: totales, periodo: '',
-      deuda: { texto: money(totalDeuda), tono: totalDeuda > 0.005 ? 'danger' : 'success', rotulo: 'Deuda total · ' + estaciones.length + ' estación(es)' } }) %>
+<%- include('../../partials/estaciones_filtro', { base: '/proveedores/estaciones', filtros, periodos, conBusqueda: false }) %>
+
+<%- include('../../partials/estaciones_cifras', { t: totales, periodo: conPeriodo ? ' del período' : '',
+      deuda: { texto: money(totalDeuda), tono: totalDeuda > 0.005 ? 'danger' : 'success', rotulo: 'Deuda total' + (conPeriodo ? ' actual' : '') + ' · ' + estaciones.length + ' estación(es)' } }) %>
 
 <div class="card shadow-sm">
   <div class="card-body p-0">
@@ -30,7 +34,7 @@
           <th class="text-end">Pendientes</th>
           <th class="text-end">Cargos manuales</th>
           <th class="text-end">Pagos a cuenta</th>
-          <th class="text-end">Deuda</th>
+          <th class="text-end">Deuda<%= conPeriodo ? ' actual' : '' %></th>
           <th>Último movimiento</th>
           <th class="text-center">Cuenta</th>
         </tr>
@@ -48,7 +52,7 @@
           <td class="text-end fw-bold <%= e.saldo > 0.005 ? 'text-danger' : (e.saldo < -0.005 ? 'text-success' : 'text-muted') %>">
             <%= e.saldo < -0.005 ? money(-e.saldo) + ' a favor' : money(e.saldo) %></td>
           <td><small class="text-muted"><%= e.ultimo_movimiento ? formatFecha(e.ultimo_movimiento) : '—' %></small></td>
-          <td class="text-center"><a href="/proveedores/estaciones/<%= e.id %>" class="btn btn-sm btn-outline-secondary">Ver cuenta</a></td>
+          <td class="text-center"><a href="/proveedores/estaciones/<%= e.id %><%= periodoQ ? '?' + periodoQ : '' %>" class="btn btn-sm btn-outline-secondary">Ver cuenta</a></td>
         </tr>
         <% }) %>
       </tbody>
@@ -57,6 +61,6 @@
   </div>
 </div>
 <div class="mt-2 small">
-  <% if (filtros.inactivas) { %><a href="/proveedores/estaciones">Ocultar estaciones inactivas</a>
-  <% } else { %><a href="/proveedores/estaciones?inactivas=1">Mostrar también las inactivas</a><% } %>
+  <% if (filtros.inactivas) { %><a href="/proveedores/estaciones<%= periodoQ ? '?' + periodoQ : '' %>">Ocultar estaciones inactivas</a>
+  <% } else { %><a href="/proveedores/estaciones?<%= consulta({ inactivas: '1', desde: filtros.desde, hasta: filtros.hasta }) %>">Mostrar también las inactivas</a><% } %>
 </div>

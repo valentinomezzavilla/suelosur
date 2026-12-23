@@ -33,28 +33,34 @@ const SQL_MOVIMIENTOS = `
            'Fact. ' || NULLIF(e.nro_factura, ''), 'Rem. ' || NULLIF(e.nro_remito, ''), NULLIF(e.descripcion, '')) AS descripcion,
          COALESCE(e.monto, 0) AS debe, CASE WHEN e.pendiente_pago = 1 THEN 0 ELSE COALESCE(e.monto, 0) END AS haber,
          c.id_vehiculo, e.metodo_pago, COALESCE(e.litros, 0) AS litros, e.carga_tercero AS tercero,
-         CASE WHEN e.pendiente_pago = 1 THEN 'pendiente' ELSE 'pagada' END AS estado, e.id AS id_egreso
+         CASE WHEN e.pendiente_pago = 1 THEN 'pendiente' ELSE 'pagada' END AS estado, e.id AS id_egreso,
+         e.nro_factura, e.nro_remito
   FROM egresos e LEFT JOIN combustible c ON c.id = e.id_combustible LEFT JOIN flota_vehiculos v ON v.id = e.id_vehiculo
   WHERE e.id_proveedor IS NOT NULL AND ${ES_CARGA}
   UNION ALL
   SELECT 'carga', c.id, c.id_proveedor, c.fecha, c.created_at,
          CONCAT_WS(' · ', ${VEHICULO}, 'Fact. ' || NULLIF(c.nro_factura, ''), 'Rem. ' || NULLIF(c.nro_remito, '')),
-         COALESCE(c.costo_total, 0), 0, c.id_vehiculo, NULL, COALESCE(c.litros, 0), 0, 'pendiente', NULL
+         COALESCE(c.costo_total, 0), 0, c.id_vehiculo, NULL, COALESCE(c.litros, 0), 0, 'pendiente', NULL, c.nro_factura, c.nro_remito
   FROM combustible c LEFT JOIN flota_vehiculos v ON v.id = c.id_vehiculo
   WHERE c.id_proveedor IS NOT NULL AND NOT EXISTS (SELECT 1 FROM egresos e WHERE e.id_combustible = c.id)
   UNION ALL
   SELECT CASE WHEN m.tipo_movimiento = 'debito' THEN 'cargo' ELSE 'ajuste' END, m.id, m.id_proveedor, m.fecha, m.created_at,
          COALESCE(NULLIF(m.descripcion, ''), CASE WHEN m.tipo_movimiento = 'debito' THEN 'Cargo manual' ELSE 'Ajuste a favor' END),
-         COALESCE(m.monto_debito, 0), COALESCE(m.monto_credito, 0), NULL, NULL, 0, 0, NULL, NULL
+         COALESCE(m.monto_debito, 0), COALESCE(m.monto_credito, 0), NULL, NULL, 0, 0, NULL, NULL, NULL, NULL
   FROM cc_proveedores m
   UNION ALL
   SELECT CASE WHEN e.origen = 'tercero' THEN 'transferencia' ELSE 'pago' END, e.id, e.id_proveedor, e.fecha, e.created_at,
-         COALESCE(NULLIF(e.descripcion, ''), 'Pago'), 0, COALESCE(e.monto, 0), NULL, e.metodo_pago, 0, 0, NULL, e.id
+         COALESCE(NULLIF(e.descripcion, ''), 'Pago'), 0, COALESCE(e.monto, 0), NULL, e.metodo_pago, 0, 0, NULL, e.id, NULL, NULL
   FROM egresos e
   WHERE e.id_proveedor IS NOT NULL AND e.pendiente_pago = 0 AND NOT ${ES_CARGA}
 `
 
 const numeros = (r) => ({ ...r, debe: Number(r.debe), haber: Number(r.haber), litros: Number(r.litros) })
+
+const enPeriodo = (m, desde, hasta) => {
+  const dia = String(m.fecha || '').slice(0, 10)
+  return !(desde && dia < desde) && !(hasta && dia > hasta)
+}
 
 // Las cifras de las tarjetas. Deuda = pendientesMonto + cargos - pagosCuenta
 function estadisticas(movimientos) {
@@ -82,8 +88,8 @@ const EstacionesModel = {
     return (await query(`SELECT * FROM proveedores WHERE id = ? AND es_estacion = 1`, [id])).rows[0]
   },
 
-  // Las estaciones con su deuda y sus cifras
-  async resumen({ incluirInactivas = false } = {}) {
+  // Las estaciones con su deuda (siempre la actual) y sus cifras (del período, si se pide uno)
+  async resumen({ incluirInactivas = false, desde, hasta } = {}) {
     const estaciones = (await query(`
       SELECT id, nombre, cuit, telefono, activo FROM proveedores
       WHERE es_estacion = 1 ${incluirInactivas ? '' : 'AND activo = 1'} ORDER BY nombre
@@ -94,7 +100,7 @@ const EstacionesModel = {
     movimientos.forEach(m => porEstacion.get(String(m.id_proveedor)).push(numeros(m)))
     return estaciones.map(e => {
       const movs = porEstacion.get(String(e.id))
-      return { ...e, ...estadisticas(movs), saldo: movs.reduce((a, m) => a + m.debe - m.haber, 0), ultimo_movimiento: movs.at(-1)?.fecha || null }
+      return { ...e, ...estadisticas(movs.filter(m => enPeriodo(m, desde, hasta))), saldo: movs.reduce((a, m) => a + m.debe - m.haber, 0), ultimo_movimiento: movs.at(-1)?.fecha || null }
     })
   },
 
@@ -116,6 +122,17 @@ const EstacionesModel = {
     const debe = movimientos.reduce((a, m) => a + m.debe, 0)
     const haber = movimientos.reduce((a, m) => a + m.haber, 0)
     return { movimientos, saldoAnterior, debe, haber, saldo, ...estadisticas(movimientos) }
+  },
+
+  // Las cargas cuyo N° de factura o remito contiene lo buscado (sin importar guiones, puntos ni
+  // espacios). Un pago a cuenta no tiene esos campos: se busca en su detalle.
+  buscarComprobante(movimientos, texto) {
+    const limpio = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+    const buscado = limpio(texto)
+    if (!buscado) return movimientos
+    return movimientos.filter(m => m.origen === 'carga'
+      ? [m.nro_factura, m.nro_remito].some(n => limpio(n).includes(buscado))
+      : String(m.descripcion || '').toLowerCase().includes(String(texto).trim().toLowerCase()))
   },
 
   // Cargo manual (suma deuda) o ajuste a favor (la baja)

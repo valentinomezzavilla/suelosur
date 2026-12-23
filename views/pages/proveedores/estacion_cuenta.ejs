@@ -10,9 +10,12 @@
   const METODO = { efectivo: 'Efectivo', transferencia: 'Transferencia', cheque: 'Cheque', echeq: 'Echeq', otros: 'Otros' }
   const conPeriodo = !!(filtros.desde || filtros.hasta)
   const num = (n) => Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })
-  const recientes = cuenta.movimientos.slice().reverse()   // lo último primero
+  const recientes = encontrados.slice().reverse()   // lo último primero
   const cargas = recientes.filter(m => m.origen === 'carga')
   const otros = recientes.filter(m => m.origen !== 'carga')
+  // Con una búsqueda, el título aclara cuántas se ven del total
+  const deTotal = (n, total) => filtros.buscar ? `${n} de ${total}` : n
+  const vacio = filtros.buscar ? ` con la factura o el remito «${filtros.buscar}»` : ''
   const linkCompras = (m) => `/compras?preset=rango&fechaDesde=${dia(m.fecha)}&fechaHasta=${dia(m.fecha)}&proveedor=${estacion.id}`
   const dia = (f) => String(f || '').slice(0, 10)
 %>
@@ -65,25 +68,16 @@
   </div>
 </div>
 
-<form method="GET" class="card shadow-sm mb-3"><div class="card-body py-2">
-  <div class="row g-2 align-items-end">
-    <div class="col-md-3"><label class="form-label">Desde</label><input type="date" name="desde" value="<%= filtros.desde %>" class="form-control form-control-sm"></div>
-    <div class="col-md-3"><label class="form-label">Hasta</label><input type="date" name="hasta" value="<%= filtros.hasta %>" class="form-control form-control-sm"></div>
-    <div class="col-auto">
-      <button class="btn btn-sm btn-naranja">Filtrar</button>
-      <% if (conPeriodo) { %><a href="/proveedores/estaciones/<%= estacion.id %>" class="btn btn-sm btn-outline-secondary ms-1">Ver todo</a><% } %>
-    </div>
-  </div>
-</div></form>
+<%- include('../../partials/estaciones_filtro', { base: '/proveedores/estaciones/' + estacion.id, filtros, periodos, conBusqueda: true }) %>
 
 <div class="card shadow-sm mb-3">
-  <div class="card-header bg-white fw-semibold">Cargas de combustible (<%= cargas.length %>)</div>
+  <div class="card-header bg-white fw-semibold">Cargas de combustible (<%= deTotal(cargas.length, cuenta.cargas) %>)</div>
   <div class="card-body p-0">
     <table class="table table-hover align-middle mb-0">
       <thead><tr><th>Fecha</th><th>Estado</th><th>Detalle</th><th class="text-end">Litros</th><th class="text-end">Importe</th><th></th></tr></thead>
       <tbody>
         <% if (!cargas.length) { %>
-        <tr><td colspan="6" class="text-center text-muted p-4">Sin cargas<%= conPeriodo ? ' en el período' : '' %>.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted p-4">Sin cargas<%= vacio %><%= conPeriodo ? ' en el período' : '' %>.</td></tr>
         <% } %>
         <% cargas.forEach(m => { const pagada = m.estado === 'pagada' %>
         <tr>
@@ -108,7 +102,7 @@
 </div>
 
 <div class="card shadow-sm">
-  <div class="card-header bg-white fw-semibold">Pagos a cuenta, cargos y ajustes (<%= otros.length %>)</div>
+  <div class="card-header bg-white fw-semibold">Pagos a cuenta, cargos y ajustes (<%= deTotal(otros.length, cuenta.movimientos.length - cuenta.cargas) %>)</div>
   <div class="card-body p-0">
     <table class="table table-hover align-middle mb-0">
       <thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="text-end">Suma deuda</th><th class="text-end">Baja deuda</th><th></th></tr></thead>
@@ -117,7 +111,7 @@
         <tr class="table-light"><td colspan="6"><small class="text-muted">Deuda anterior al <%= formatFecha(filtros.desde) %>: <strong><%= saldoTxt(cuenta.saldoAnterior) %></strong></small></td></tr>
         <% } %>
         <% if (!otros.length) { %>
-        <tr><td colspan="6" class="text-center text-muted p-4">Sin movimientos<%= conPeriodo ? ' en el período' : '' %>.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted p-4">Sin movimientos<%= vacio %><%= conPeriodo ? ' en el período' : '' %>.</td></tr>
         <% } %>
         <% otros.forEach(m => { const o = ORIGEN[m.origen] %>
         <tr>
