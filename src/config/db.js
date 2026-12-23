@@ -1513,6 +1513,7 @@ async function initDB() {
   await pool.query(`ALTER TABLE egresos ADD COLUMN IF NOT EXISTS nro_remito TEXT`)
   await pool.query(`ALTER TABLE egresos ADD COLUMN IF NOT EXISTS litros REAL`)
   await pool.query(`ALTER TABLE egresos ADD COLUMN IF NOT EXISTS id_chofer BIGINT REFERENCES empleados(id)`)
+  await migrarChoferCombustible()
   await pool.query(`ALTER TABLE egresos ADD COLUMN IF NOT EXISTS id_combustible BIGINT REFERENCES combustible(id) ON DELETE SET NULL`)
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_egresos_combustible ON egresos(id_combustible)`)
   // 1 = carga a un tercero, ajeno a la empresa ("Otro" en camión y chofer): el pago no va a
@@ -1954,6 +1955,17 @@ async function migrarDetalleCompras() {
   } catch (e) { console.error('Backfill detalle de compras:', e.message) }
 }
 
+// El chofer de una carga es un empleado, pero la clave foránea apuntaba a users: solo se podían
+// guardar cargas de choferes cuyo id coincidía con el de algún usuario. NOT VALID: no revisa las
+// filas viejas, así una carga con un chofer viejo no frena el arranque.
+async function migrarChoferCombustible(cliente = pool) {
+  const vieja = await cliente.query(`SELECT 1 FROM pg_constraint WHERE conrelid = 'combustible'::regclass
+    AND conname = 'combustible_id_chofer_fkey' AND confrelid = 'users'::regclass`)
+  if (!vieja.rowCount) return
+  await cliente.query(`ALTER TABLE combustible DROP CONSTRAINT combustible_id_chofer_fkey,
+    ADD CONSTRAINT combustible_id_chofer_fkey FOREIGN KEY (id_chofer) REFERENCES empleados(id) NOT VALID`)
+}
+
 // Recupera el detalle de las compras de material cargadas antes de que el libro lo guardara.
 // Cada una se empareja con el ingreso de stock que generó, que se registraba en la misma
 // operación: mismo proveedor (y producto, si la compra lo tiene), cantidad × (costo
@@ -2092,4 +2104,4 @@ async function limpiarRastreoViejo(dias = 7) {
   }
 }
 
-module.exports = { pool, query, transaction, initDB, limpiarRastreoViejo, migrarHorasALocal, migrarGruposAlquiler, migrarAsignacionPrecio, migrarDetalleCompras, vincularComprasConStock, migrarImportesADoble, instalarSaldoCalculado, migrarImputacionesPago, migrarDescuentos, migrarVezza }
+module.exports = { pool, query, transaction, initDB, limpiarRastreoViejo, migrarHorasALocal, migrarGruposAlquiler, migrarAsignacionPrecio, migrarDetalleCompras, migrarChoferCombustible, vincularComprasConStock, migrarImportesADoble, instalarSaldoCalculado, migrarImputacionesPago, migrarDescuentos, migrarVezza }

@@ -2,11 +2,13 @@
 // ═══════════════════════════════════════════════════════════════════
 // Estaciones de servicio: proveedores con es_estacion = 1 y su cuenta (lo que se les debe).
 //
-//  · Debe (suma deuda): las cargas de combustible hechas en la estación
-//    (combustible.id_proveedor) y los cargos manuales (cc_proveedores 'debito').
-//  · Haber (baja deuda): todo egreso a nombre de la estación (egresos.id_proveedor) — los
-//    pagos cargados en Compras / Pagos y las transferencias de clientes derivadas a ella
-//    ("Destinado a tercero") — y los ajustes a favor (cc_proveedores 'credito').
+//  · Cargas: UNA fila por carga, con su estado. Suma a la deuda y, si está pagada, la misma
+//    fila la cancela. Salen de Compras / Pagos (impacten o no en un camión, y también las de
+//    terceros) y de Flota (las cargadas directo en el camión, sin egreso: quedan pendientes).
+//  · Cargos manuales (cc_proveedores 'debito'): suman deuda.
+//  · Pagos a cuenta: los demás egresos a nombre de la estación (pagos sin datos de una carga
+//    y transferencias de clientes, "Destinado a tercero") y los ajustes a favor
+//    (cc_proveedores 'credito'). Bajan la deuda, sin cambiar el estado de ninguna carga.
 //
 // La cuenta no guarda saldos: se arma siempre desde esas tablas, así que borrar una carga,
 // un pago o una transferencia corrige la deuda sola, sin nada que sincronizar.
@@ -14,29 +16,63 @@
 // ═══════════════════════════════════════════════════════════════════
 const { query } = require('../config/db')
 
-// Todos los movimientos de la cuenta, con la misma forma (fecha, debe, haber, origen)
+// Un egreso es una carga (y no un pago a cuenta) si tiene algún dato de la carga.
+// COALESCE: con datos en NULL la condición daría NULL y el egreso no entraría en ningún lado.
+const ES_CARGA = `COALESCE(e.origen <> 'tercero' AND (e.id_combustible IS NOT NULL OR e.carga_tercero = 1
+  OR e.litros > 0 OR e.id_chofer IS NOT NULL
+  OR (e.categoria = 'combustible' AND (e.pendiente_pago = 1 OR e.id_vehiculo IS NOT NULL
+      OR NULLIF(e.nro_factura, '') IS NOT NULL OR NULLIF(e.nro_remito, '') IS NOT NULL))), FALSE)`
+
+const VEHICULO = `NULLIF(CONCAT_WS(' ', '#' || v.numero_interno, v.patente), '')`
+
+// Todos los movimientos de la cuenta, con la misma forma (fecha, debe, haber, origen).
+// id_vehiculo: solo si la carga figura en la ficha de ese camión.
 const SQL_MOVIMIENTOS = `
-  SELECT 'carga' AS origen, c.id, c.id_proveedor, c.fecha, c.created_at,
-         'Carga de combustible' || COALESCE(' — ' || NULLIF(CONCAT_WS(' · ',
-            NULLIF(CONCAT_WS(' ', CASE WHEN v.numero_interno IS NOT NULL THEN '#' || v.numero_interno END, v.patente), ''),
-            CASE WHEN c.litros > 0 THEN ROUND(c.litros::numeric, 2) || ' l' END,
-            'Fact. ' || NULLIF(c.nro_factura, ''), 'Rem. ' || NULLIF(c.nro_remito, '')), ''), '') AS descripcion,
-         COALESCE(c.costo_total, 0) AS debe, 0 AS haber, c.id_vehiculo, NULL::bigint AS id_transaccion, NULL::text AS metodo_pago
+  SELECT 'carga' AS origen, e.id, e.id_proveedor, COALESCE(c.fecha, e.fecha) AS fecha, e.created_at,
+         CONCAT_WS(' · ', CASE WHEN e.carga_tercero = 1 THEN 'Tercero' ELSE ${VEHICULO} END,
+           'Fact. ' || NULLIF(e.nro_factura, ''), 'Rem. ' || NULLIF(e.nro_remito, ''), NULLIF(e.descripcion, '')) AS descripcion,
+         COALESCE(e.monto, 0) AS debe, CASE WHEN e.pendiente_pago = 1 THEN 0 ELSE COALESCE(e.monto, 0) END AS haber,
+         c.id_vehiculo, e.metodo_pago, COALESCE(e.litros, 0) AS litros, e.carga_tercero AS tercero,
+         CASE WHEN e.pendiente_pago = 1 THEN 'pendiente' ELSE 'pagada' END AS estado, e.id AS id_egreso
+  FROM egresos e LEFT JOIN combustible c ON c.id = e.id_combustible LEFT JOIN flota_vehiculos v ON v.id = e.id_vehiculo
+  WHERE e.id_proveedor IS NOT NULL AND ${ES_CARGA}
+  UNION ALL
+  SELECT 'carga', c.id, c.id_proveedor, c.fecha, c.created_at,
+         CONCAT_WS(' · ', ${VEHICULO}, 'Fact. ' || NULLIF(c.nro_factura, ''), 'Rem. ' || NULLIF(c.nro_remito, '')),
+         COALESCE(c.costo_total, 0), 0, c.id_vehiculo, NULL, COALESCE(c.litros, 0), 0, 'pendiente', NULL
   FROM combustible c LEFT JOIN flota_vehiculos v ON v.id = c.id_vehiculo
-  WHERE c.id_proveedor IS NOT NULL
+  WHERE c.id_proveedor IS NOT NULL AND NOT EXISTS (SELECT 1 FROM egresos e WHERE e.id_combustible = c.id)
   UNION ALL
   SELECT CASE WHEN m.tipo_movimiento = 'debito' THEN 'cargo' ELSE 'ajuste' END, m.id, m.id_proveedor, m.fecha, m.created_at,
          COALESCE(NULLIF(m.descripcion, ''), CASE WHEN m.tipo_movimiento = 'debito' THEN 'Cargo manual' ELSE 'Ajuste a favor' END),
-         COALESCE(m.monto_debito, 0), COALESCE(m.monto_credito, 0), NULL, NULL, NULL
+         COALESCE(m.monto_debito, 0), COALESCE(m.monto_credito, 0), NULL, NULL, 0, 0, NULL, NULL
   FROM cc_proveedores m
   UNION ALL
   SELECT CASE WHEN e.origen = 'tercero' THEN 'transferencia' ELSE 'pago' END, e.id, e.id_proveedor, e.fecha, e.created_at,
-         COALESCE(NULLIF(e.descripcion, ''), 'Pago'), 0, COALESCE(e.monto, 0), e.id_vehiculo, e.id_transaccion, e.metodo_pago
+         COALESCE(NULLIF(e.descripcion, ''), 'Pago'), 0, COALESCE(e.monto, 0), NULL, e.metodo_pago, 0, 0, NULL, e.id
   FROM egresos e
-  WHERE e.id_proveedor IS NOT NULL AND e.pendiente_pago = 0
+  WHERE e.id_proveedor IS NOT NULL AND e.pendiente_pago = 0 AND NOT ${ES_CARGA}
 `
 
+const numeros = (r) => ({ ...r, debe: Number(r.debe), haber: Number(r.haber), litros: Number(r.litros) })
+
+// Las cifras de las tarjetas. Deuda = pendientesMonto + cargos - pagosCuenta
+function estadisticas(movimientos) {
+  const t = { cargas: 0, cargasMonto: 0, pagadas: 0, pagadasMonto: 0, pendientes: 0, pendientesMonto: 0,
+              terceros: 0, tercerosMonto: 0, litros: 0, montoConLitros: 0, sinLitros: 0, cargos: 0, pagosCuenta: 0 }
+  for (const m of movimientos) {
+    if (m.origen !== 'carga') { t.cargos += m.debe; t.pagosCuenta += m.haber; continue }
+    t.cargas++; t.cargasMonto += m.debe
+    if (m.estado === 'pagada') { t.pagadas++; t.pagadasMonto += m.debe } else { t.pendientes++; t.pendientesMonto += m.debe }
+    if (Number(m.tercero)) { t.terceros++; t.tercerosMonto += m.debe }
+    if (m.litros > 0) { t.litros += m.litros; t.montoConLitros += m.debe } else t.sinLitros++
+  }
+  return t
+}
+
 const EstacionesModel = {
+  SQL_MOVIMIENTOS,   // también lo usa scripts/vincular-estacion.js
+
   // Activas, para los desplegables (carga de combustible, compras, transferencia a tercero)
   async listar() {
     return (await query(`SELECT * FROM proveedores WHERE activo = 1 AND es_estacion = 1 ORDER BY nombre`)).rows
@@ -46,17 +82,20 @@ const EstacionesModel = {
     return (await query(`SELECT * FROM proveedores WHERE id = ? AND es_estacion = 1`, [id])).rows[0]
   },
 
-  // Las estaciones con su deuda total
+  // Las estaciones con su deuda y sus cifras
   async resumen({ incluirInactivas = false } = {}) {
-    return (await query(`
-      SELECT p.id, p.nombre, p.cuit, p.telefono, p.activo,
-             COALESCE(SUM(m.debe), 0) AS debe, COALESCE(SUM(m.haber), 0) AS haber,
-             COALESCE(SUM(m.debe), 0) - COALESCE(SUM(m.haber), 0) AS saldo,
-             MAX(m.fecha) AS ultimo_movimiento
-      FROM proveedores p LEFT JOIN (${SQL_MOVIMIENTOS}) m ON m.id_proveedor = p.id
-      WHERE p.es_estacion = 1 ${incluirInactivas ? '' : 'AND p.activo = 1'}
-      GROUP BY p.id ORDER BY p.nombre
-    `)).rows.map(r => ({ ...r, debe: Number(r.debe), haber: Number(r.haber), saldo: Number(r.saldo) }))
+    const estaciones = (await query(`
+      SELECT id, nombre, cuit, telefono, activo FROM proveedores
+      WHERE es_estacion = 1 ${incluirInactivas ? '' : 'AND activo = 1'} ORDER BY nombre
+    `)).rows
+    const porEstacion = new Map(estaciones.map(e => [String(e.id), []]))
+    const movimientos = (await query(`SELECT * FROM (${SQL_MOVIMIENTOS}) m WHERE m.id_proveedor = ANY(?::bigint[]) ORDER BY m.fecha`,
+      [estaciones.map(e => e.id)])).rows
+    movimientos.forEach(m => porEstacion.get(String(m.id_proveedor)).push(numeros(m)))
+    return estaciones.map(e => {
+      const movs = porEstacion.get(String(e.id))
+      return { ...e, ...estadisticas(movs), saldo: movs.reduce((a, m) => a + m.debe - m.haber, 0), ultimo_movimiento: movs.at(-1)?.fecha || null }
+    })
   },
 
   // Movimientos del período con el saldo corrido, más el saldo anterior al período
@@ -64,7 +103,7 @@ const EstacionesModel = {
     const todos = (await query(`
       SELECT * FROM (${SQL_MOVIMIENTOS}) m WHERE m.id_proveedor = ?
       ORDER BY m.fecha, m.created_at, m.origen, m.id
-    `, [id])).rows.map(r => ({ ...r, debe: Number(r.debe), haber: Number(r.haber) }))
+    `, [id])).rows.map(numeros)
     let saldoAnterior = 0, saldo = 0
     const movimientos = []
     for (const m of todos) {
@@ -76,7 +115,7 @@ const EstacionesModel = {
     }
     const debe = movimientos.reduce((a, m) => a + m.debe, 0)
     const haber = movimientos.reduce((a, m) => a + m.haber, 0)
-    return { movimientos, saldoAnterior, debe, haber, saldo }
+    return { movimientos, saldoAnterior, debe, haber, saldo, ...estadisticas(movimientos) }
   },
 
   // Cargo manual (suma deuda) o ajuste a favor (la baja)

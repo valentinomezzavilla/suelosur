@@ -102,11 +102,12 @@ describe('alta con "Otro"', () => {
     assert.equal(await contarCargas(), cargasAntes)
   })
 
-  it('con Otro, la cuenta de la estación solo recibe el pago', async () => {
+  it('con Otro, la cuenta de la estación tiene una sola fila, ya pagada', async () => {
     const c = await EstacionesModel.cuenta(estacion)
-    assert.equal(c.debe, 0)
-    assert.equal(c.haber, 90000)
-    assert.equal(c.saldo, -90000)
+    assert.equal(c.movimientos.length, 1)
+    assert.equal(c.movimientos[0].estado, 'pagada')
+    assert.equal(c.terceros, 1)
+    assert.equal(c.saldo, 0)
   })
 
   it('Otro solo en el chofer también es a tercero', async () => {

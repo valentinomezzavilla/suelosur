@@ -22,6 +22,7 @@
 const path = require('path')
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') })
 const { transaction, pool } = require('../src/config/db')
+const { SQL_MOVIMIENTOS } = require('../src/models/estaciones.model')
 
 class Simulacion extends Error {}
 
@@ -46,12 +47,8 @@ async function resolverEstacion(q, { estacion, id, texto }) {
 }
 
 async function saldo(q, idProveedor) {
-  const r = (await q(`
-    SELECT (SELECT COALESCE(SUM(costo_total), 0) FROM combustible WHERE id_proveedor = ?)
-         + (SELECT COALESCE(SUM(monto_debito), 0) FROM cc_proveedores WHERE id_proveedor = ?) AS debe,
-           (SELECT COALESCE(SUM(monto), 0) FROM egresos WHERE id_proveedor = ?)
-         + (SELECT COALESCE(SUM(monto_credito), 0) FROM cc_proveedores WHERE id_proveedor = ?) AS haber
-  `, [idProveedor, idProveedor, idProveedor, idProveedor])).rows[0]
+  const r = (await q(`SELECT COALESCE(SUM(debe), 0) AS debe, COALESCE(SUM(haber), 0) AS haber
+    FROM (${SQL_MOVIMIENTOS}) m WHERE m.id_proveedor = ?`, [idProveedor])).rows[0]
   return { debe: Number(r.debe), haber: Number(r.haber), saldo: Number(r.debe) - Number(r.haber) }
 }
 

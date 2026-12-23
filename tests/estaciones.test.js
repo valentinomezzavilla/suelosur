@@ -1,6 +1,6 @@
 'use strict'
 // Estaciones de servicio: proveedores marcados como estación con su cuenta de deuda. Las
-// cargas de combustible y los cargos manuales suman; los pagos y las transferencias de
+// cargas (una fila cada una, pendiente o pagada) y los cargos manuales suman; los pagos y las transferencias de
 // clientes derivadas a la estación ("Destinado a tercero") restan, una sola vez cada una.
 // Corre dentro de la transacción de prueba (ROLLBACK al final: nada queda guardado).
 const prueba = require('./helpers/db')
@@ -15,6 +15,8 @@ const EstacionesModel = require('../src/models/estaciones.model')
 const CombustibleModel = require('../src/models/combustible.model')
 const CategoriasEgresoModel = require('../src/models/categoriasEgreso.model')
 const TerceroService = require('../src/services/tercero.service')
+const EgresosModel = require('../src/models/egresos.model')
+const { renderVista } = require('./helpers/vistas')
 
 function llamar(ctrl, accion, { body = {}, params = {}, query = {}, user }) {
   return new Promise((resolve, reject) => {
@@ -115,8 +117,9 @@ describe('estaciones de servicio', () => {
     assert.equal(e.categoria, 'combustible')
     assert.match(e.descripcion, /Pago a YPF Prueba Ruta 9 — factura 123/)
 
-    await llamar(ComprasController, 'crear', { user, body: { categoria: 'combustible', fecha: '2026-10-13', monto: '10000', metodo_pago: 'efectivo', id_proveedor: String(ypf) } })
-    assert.equal(await saldo(ypf), 100000)
+    // Una carga pagada en el momento: no cambia la deuda
+    await llamar(ComprasController, 'crear', { user, body: { categoria: 'combustible', fecha: '2026-10-13', monto: '10000', litros: '5', metodo_pago: 'efectivo', id_proveedor: String(ypf), id_vehiculo: 'otro', id_chofer: 'otro' } })
+    assert.equal(await saldo(ypf), 110000)
   })
 
   it('la cuenta filtrada por fechas arrastra el saldo anterior; el resumen lista la deuda', async () => {
@@ -126,11 +129,44 @@ describe('estaciones de servicio', () => {
     assert.deepEqual(c.movimientos.map(m => m.origen), ['carga', 'transferencia'])
     assert.equal(c.movimientos.at(-1).saldo, 150000)
     const r = (await EstacionesModel.resumen()).find(e => Number(e.id) === Number(ypf))
-    assert.equal(r.saldo, 100000)
+    assert.equal(r.saldo, 110000)
     const v = await llamar(EstacionesController, 'cuenta', { user, params: { id: ypf }, query: { desde: '2026-10-05' } })
     assert.equal(v.vista, 'pages/proveedores/estacion_cuenta')
-    assert.equal(v.data.total.saldo, 100000)
+    assert.equal(v.data.total.saldo, 110000)
     const noEst = await llamar(EstacionesController, 'cuenta', { user, params: { id: comun } })
     assert.equal(noEst.url, '/proveedores/estaciones')
+  })
+
+  it('cada carga es una sola fila con su estado: pendiente suma a la deuda y al pagarla cambia de estado', async () => {
+    const cargar = (extra) => llamar(ComprasController, 'crear', { user, body: { categoria: 'combustible', fecha: '2026-10-20', monto: '70000', litros: '35',
+      metodo_pago: 'efectivo', id_proveedor: String(ypf), id_vehiculo: 'otro', id_chofer: 'otro', pendiente_pago: '1', nro_factura: 'F-UNICA', ...extra } })
+    const antes = await EstacionesModel.cuenta(ypf)
+    await cargar()
+    const filas = async () => (await EstacionesModel.cuenta(ypf)).movimientos.filter(m => /F-UNICA/.test(m.descripcion))
+    assert.deepEqual((await filas()).map(m => [m.origen, m.estado, m.debe, m.haber]), [['carga', 'pendiente', 70000, 0]])
+    const con = await EstacionesModel.cuenta(ypf)
+    assert.equal(con.saldo, antes.saldo + 70000)
+    assert.equal(con.pendientes, antes.pendientes + 1)
+
+    await EgresosModel.marcarPagado((await filas())[0].id_egreso, { fecha: '2026-10-25', metodo_pago: 'efectivo' })
+    assert.deepEqual((await filas()).map(m => [m.origen, m.estado, m.debe, m.haber]), [['carga', 'pagada', 70000, 70000]])
+    const pagada = await EstacionesModel.cuenta(ypf)
+    assert.equal(pagada.saldo, antes.saldo)
+    assert.equal(pagada.pagadas, antes.pagadas + 1)
+    assert.equal(pagada.cargas, pagada.pagadas + pagada.pendientes)
+    assert.equal(Math.round(pagada.pendientesMonto + pagada.cargos - pagada.pagosCuenta), pagada.saldo)
+  })
+
+  it('las tarjetas y las tablas se dibujan con las cifras de la estación', async () => {
+    const idx = await llamar(EstacionesController, 'index', { user })
+    const e = idx.data.estaciones.find(x => Number(x.id) === Number(ypf))
+    const c = await EstacionesModel.cuenta(ypf)
+    for (const k of ['cargas', 'pagadas', 'pendientes', 'litros', 'pagosCuenta', 'saldo']) assert.equal(e[k], c[k], k)
+    const inicio = await renderVista(idx.vista, idx.data)
+    for (const t of ['Deuda total', 'Cargas pagadas', 'Cargas pendientes', 'Litros cargados', 'Pagos a cuenta']) assert.match(inicio, new RegExp(t))
+    const v = await llamar(EstacionesController, 'cuenta', { user, params: { id: ypf } })
+    const html = await renderVista(v.vista, v.data)
+    assert.equal(html.match(/F-UNICA/g).length, 1)
+    assert.match(html, new RegExp(`Cargas de combustible \\(${c.cargas}\\)`))
   })
 })
