@@ -76,8 +76,36 @@ function estadisticas(movimientos) {
   return t
 }
 
+// Compras de combustible que no entran en la cuenta de ninguna estación: sin proveedor, o a nombre
+// de uno que no está marcado como estación (también si se llama igual que una: "YPF" repetido).
+const SQL_COMPRAS_SIN_CUENTA = `
+  SELECT e.id, e.fecha, e.monto, e.origen, e.descripcion, e.nro_factura, e.id_proveedor, p.nombre AS proveedor, ${VEHICULO} AS vehiculo,
+         ${ES_CARGA} AS es_carga, gemela.id AS id_estacion
+  FROM egresos e
+  LEFT JOIN proveedores p ON p.id = e.id_proveedor
+  LEFT JOIN flota_vehiculos v ON v.id = e.id_vehiculo
+  LEFT JOIN LATERAL (SELECT g.id FROM proveedores g WHERE g.es_estacion = 1 AND g.id <> p.id
+                     AND LOWER(TRIM(g.nombre)) = LOWER(TRIM(p.nombre)) ORDER BY g.activo DESC, g.id LIMIT 1) gemela ON TRUE
+  WHERE COALESCE(p.es_estacion, 0) = 0 AND (e.categoria = 'combustible' OR ${ES_CARGA} OR gemela.id IS NOT NULL)
+`
+
+// Transferencias de clientes guardadas en una operación que todavía no tiene su cobro: el pago a
+// la estación recién se crea con él. El alquiler agrupado "todo junto" se cobra una sola vez.
+const SQL_TRANSFERENCIAS_SIN_COBRO = `
+  SELECT op.id, op.nro_op, op.nro_remito, op.tipo_op, op.estado, op.fecha_emision AS fecha, op.tercero,
+         TRIM(CONCAT_WS(' ', c.nombre, c.apellido)) AS cliente
+  FROM op_encabezado op
+  LEFT JOIN clientes c ON c.id = op.id_cliente
+  LEFT JOIN alquiler_grupos ag ON ag.id = op.id_grupo
+  WHERE op.tercero IS NOT NULL AND op.estado <> 'anulado'
+    AND NOT EXISTS (SELECT 1 FROM transacciones t JOIN op_encabezado o ON o.id = t.id_op_encabezado
+                    WHERE t.tipo <> 'Ajuste' AND (o.id = op.id OR (ag.cobro_modo = 'alquiler' AND o.id_grupo = op.id_grupo)))
+`
+
+const RUTA_OP = { M: '/ventas/', C: '/alquileres/contenedores/', MA: '/alquileres/maquinaria/' }
+
 const EstacionesModel = {
-  SQL_MOVIMIENTOS,   // también lo usa scripts/vincular-estacion.js
+  SQL_MOVIMIENTOS, ES_CARGA,   // también lo usa scripts/vincular-estacion.js
 
   // Activas, para los desplegables (carga de combustible, compras, transferencia a tercero)
   async listar() {
@@ -122,6 +150,55 @@ const EstacionesModel = {
     const debe = movimientos.reduce((a, m) => a + m.debe, 0)
     const haber = movimientos.reduce((a, m) => a + m.haber, 0)
     return { movimientos, saldoAnterior, debe, haber, saldo, ...estadisticas(movimientos) }
+  },
+
+  // Lo de combustible que NO está en la cuenta de ninguna estación, con el motivo y dónde se
+  // corrige: { tipo: 'carga' | 'pago' | 'transferencia', fecha, detalle, monto, motivo, link, id_estacion }.
+  // monto null: alquiler sin cobrar (el importe se conoce al cobrarlo).
+  async sinImpactar({ desde, hasta } = {}) {
+    const compras = (await query(SQL_COMPRAS_SIN_CUENTA)).rows.map(e => {
+      const deCliente = e.origen === 'tercero'
+      return {
+        tipo: deCliente ? 'transferencia' : (e.es_carga ? 'carga' : 'pago'), fecha: e.fecha, monto: Number(e.monto) || 0, id_estacion: e.id_estacion,
+        detalle: [e.vehiculo, e.nro_factura && 'Fact. ' + e.nro_factura, e.descripcion].filter(Boolean).join(' · '),
+        motivo: !e.id_proveedor ? 'No tiene estación elegida.'
+          : `Está a nombre de «${e.proveedor}», un proveedor que no está marcado como estación` + (e.id_estacion ? ' (hay otro con el mismo nombre que sí).' : '.'),
+        // La transferencia de un cliente no se edita desde Compras: se corrige desde su cobro
+        link: deCliente ? `/transacciones?codigo=EGR-${e.id}&preset=rango&fechaDesde=${String(e.fecha).slice(0, 10)}` : `/compras/${e.id}/editar`,
+      }
+    })
+
+    const deFlota = (await query(`
+      SELECT c.id_vehiculo, c.fecha, c.costo_total, c.nro_factura, ${VEHICULO} AS vehiculo
+      FROM combustible c LEFT JOIN flota_vehiculos v ON v.id = c.id_vehiculo
+      WHERE c.id_proveedor IS NULL AND NOT EXISTS (SELECT 1 FROM egresos e WHERE e.id_combustible = c.id)
+    `)).rows.map(c => ({
+      tipo: 'carga', fecha: c.fecha, monto: Number(c.costo_total) || 0, id_estacion: null,
+      detalle: [c.vehiculo, c.nro_factura && 'Fact. ' + c.nro_factura].filter(Boolean).join(' · '),
+      motivo: 'Se cargó en Flota sin elegir la estación.', link: `/flota/${c.id_vehiculo}?tab=combustible`,
+    }))
+
+    const estaciones = new Set((await query(`SELECT id FROM proveedores WHERE es_estacion = 1`)).rows.map(e => String(e.id)))
+    const { parsear } = require('../services/tercero.service')
+    const transferencias = []
+    for (const op of (await query(SQL_TRANSFERENCIAS_SIN_COBRO)).rows) {
+      const t = parsear(op.tercero)
+      const id = t && t.id_proveedor ? String(t.id_proveedor) : null
+      if (!t || !(t.categoria === 'combustible' || estaciones.has(id))) continue
+      const venta = op.tipo_op === 'M'
+      const total = venta ? (await require('./ventas.model').estadoDeCobro(op.id)).total : null
+      transferencias.push({
+        tipo: 'transferencia', fecha: op.fecha, monto: total, id_estacion: estaciones.has(id) ? id : null,
+        detalle: [`OP-${String(op.nro_op).padStart(4, '0')}`, op.nro_remito && 'Remito ' + op.nro_remito, op.cliente, t.concepto].filter(Boolean).join(' · '),
+        motivo: (!venta ? 'El alquiler todavía no se cobró: impacta al registrar el cobro.'
+          : ['pendiente', 'despachado'].includes(op.estado) ? 'La venta está sin entregar: impacta al confirmar la entrega.'
+          : 'La venta no tiene el cobro registrado.')
+          + (id ? '' : ' Además no tiene estación elegida: corregilo antes, o no va a bajar la deuda.'),
+        link: RUTA_OP[op.tipo_op] + op.id,
+      })
+    }
+    return [...compras, ...deFlota, ...transferencias].filter(m => enPeriodo(m, desde, hasta))
+      .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))
   },
 
   // Las cargas cuyo N° de factura o remito contiene lo buscado (sin importar guiones, puntos ni

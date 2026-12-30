@@ -41,6 +41,13 @@
                 <% }) %>
             </nav>
 
+            <% if (combustiblePendiente.pendienteCount && ['todas', 'compras'].includes(filtros.categoria || 'todas') && !filtros.clienteId) { %>
+            <div class="alert alert-warning py-2 small">
+                <strong><%= combustiblePendiente.pendienteCount %> carga(s) de combustible por <%= money(combustiblePendiente.pendiente) %></strong> de este período no figuran acá porque están <strong>pendientes de pago</strong>: esta pantalla muestra solo la plata que ya se movió.
+                <a href="/compras?<%= consulta({ categoria: 'combustible', estadoPago: 'pendiente', preset: 'rango', fechaDesde: filtros.fechaDesde, fechaHasta: filtros.fechaHasta }) %>">Ver las cargas pendientes</a>
+            </div>
+            <% } %>
+
             <!-- Métricas de lo que se está viendo -->
             <div class="stat-cards">
                 <div class="stat-card stat-card--success">

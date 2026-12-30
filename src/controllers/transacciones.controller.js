@@ -69,6 +69,9 @@ const TransaccionesController = {
         clienteSel: sel.clienteSel,
         obras: sel.obras,
         metricas,
+        // Cargas de combustible sin pagar: no son plata que salió, así que no están en la tabla; se avisa
+        combustiblePendiente: await require('../models/egresos.model').resumen({
+          categoria: 'combustible', estadoPago: 'pendiente', fechaDesde: periodo.desde, fechaHasta: periodo.hasta }),
         periodoLabel: etiquetaPeriodo(periodo),
         pagina: resultado.page,
         totalPaginas: resultado.totalPaginas,

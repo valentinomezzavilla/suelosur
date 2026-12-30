@@ -70,6 +70,8 @@
 
 <%- include('../../partials/estaciones_filtro', { base: '/proveedores/estaciones/' + estacion.id, filtros, periodos, conBusqueda: true }) %>
 
+<%- include('../../partials/estaciones_sin_impactar', { lista: sinImpactar }) %>
+
 <div class="card shadow-sm mb-3">
   <div class="card-header bg-white fw-semibold">Cargas de combustible (<%= deTotal(cargas.length, cuenta.cargas) %>)</div>
   <div class="card-body p-0">

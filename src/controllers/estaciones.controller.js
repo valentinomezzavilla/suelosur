@@ -30,6 +30,7 @@ const EstacionesController = {
         totalDeuda: estaciones.reduce((a, e) => a + Math.max(e.saldo, 0), 0),
         totales: sumarCifras(estaciones),
         filtros, periodos: periodosRapidos(),
+        sinImpactar: await EstacionesModel.sinImpactar({ desde: filtros.desde, hasta: filtros.hasta }),
       })
     } catch (err) { console.error(err); req.flash('error', 'Error al cargar las estaciones.'); res.redirect('/proveedores') }
   },
@@ -45,6 +46,7 @@ const EstacionesController = {
         cuenta, periodos: periodosRapidos(),
         encontrados: EstacionesModel.buscarComprobante(cuenta.movimientos, filtros.buscar),
         total: await EstacionesModel.cuenta(estacion.id),
+        sinImpactar: (await EstacionesModel.sinImpactar({ desde: filtros.desde, hasta: filtros.hasta })).filter(m => String(m.id_estacion) === String(estacion.id)),
       })
     } catch (err) { console.error(err); req.flash('error', 'Error al cargar la cuenta.'); res.redirect('/proveedores/estaciones') }
   },
