@@ -54,6 +54,22 @@ const CombustibleModel = {
     `, params)).rows
   },
 
+  // Cargas de este camión que están solo en Compras / Pagos (sin "impacta en flota"): se muestran
+  // en su ficha, pero no suman al consumo porque no tienen carga en Flota.
+  async soloEnCompras(id_vehiculo, { desde, hasta } = {}) {
+    const { ES_CARGA } = require('./estaciones.model')
+    return (await query(`
+      SELECT e.id AS id_egreso, e.fecha, e.hora, e.nro_factura, e.nro_remito, e.litros, e.monto AS costo_total,
+             p.nombre AS estacion, ch.nombre AS chofer_nombre, TRUE AS solo_compras
+      FROM egresos e
+      LEFT JOIN proveedores p ON p.id = e.id_proveedor
+      LEFT JOIN empleados ch ON ch.id = e.id_chofer
+      WHERE e.id_vehiculo = ? AND e.id_combustible IS NULL AND ${ES_CARGA}
+        AND e.fecha >= ? AND e.fecha <= ?
+      ORDER BY e.fecha DESC, e.id DESC
+    `, [id_vehiculo, desde || '0000-01-01', hasta || '9999-12-31'])).rows
+  },
+
   // `q`: la transacción de quien llama (el pago de Compras / Pagos que crea la carga junto
   // con el egreso); sin ella, la carga va en su propia transacción.
   async crear(datos, q = null) {

@@ -198,4 +198,81 @@ describe('estaciones de servicio', () => {
     assert.match(html, new RegExp(`/proveedores/estaciones/${ypf}\\?desde=2026-11-01&amp;hasta=2026-11-30`))
     assert.equal((await ver({ desde: 'cualquiera' })).e.cargas, todo.e.cargas)
   })
+
+  describe('lo que no impacta en la cuenta se ve con su motivo', () => {
+    const FlotaController = require('../src/controllers/flota.controller')
+    const TransaccionesController = require('../src/controllers/transacciones.controller')
+    const VentasModel = require('../src/models/ventas.model')
+    const TransaccionesModel = require('../src/models/transacciones.model')
+    const buscar = async (texto) => (await EstacionesModel.sinImpactar()).filter(m => m.detalle.includes(texto))
+    const carga = (extra) => EgresosModel.crear({ fecha: '2026-11-10', categoria: 'combustible', monto: 700, ...extra })
+
+    it('carga sin estación y a nombre de un proveedor que no es estación', async () => {
+      await carga({ descripcion: 'SIN-EST', id_vehiculo: camion })
+      const [sin] = await buscar('SIN-EST')
+      assert.equal(sin.tipo, 'carga'); assert.match(sin.motivo, /No tiene estación elegida/); assert.match(sin.link, /^\/compras\/\d+\/editar$/)
+      const repetido = (await prueba.q(`INSERT INTO proveedores (nombre) VALUES (' ypf prueba ruta 9') RETURNING id`)).rows[0].id
+      const antes = await saldo(ypf)
+      await EgresosModel.crear({ fecha: '2026-11-11', categoria: 'proveedor', monto: 900, descripcion: 'REPETIDO', id_proveedor: repetido })
+      const [rep] = await buscar('REPETIDO')
+      assert.equal(rep.tipo, 'pago'); assert.equal(String(rep.id_estacion), String(ypf)); assert.match(rep.motivo, /mismo nombre/)
+      assert.equal(await saldo(ypf), antes)
+      // Lo que sí está en la cuenta, y lo que no es combustible, no aparece
+      await carga({ descripcion: 'EN-CUENTA', id_vehiculo: camion, id_proveedor: ypf })
+      await EgresosModel.crear({ fecha: '2026-11-11', categoria: 'proveedor', monto: 5, descripcion: 'AJENO', id_proveedor: comun })
+      assert.equal((await buscar('EN-CUENTA')).length + (await buscar('AJENO')).length, 0)
+    })
+
+    it('transferencia a la estación en un viaje sin entregar: sale de la lista cuando se cobra', async () => {
+      const id_cliente = await datos.crearCliente()
+      const producto = (await prueba.q(`INSERT INTO productos (nombre) VALUES ('Arena prueba') RETURNING id`)).rows[0].id
+      const op = (await prueba.q(`INSERT INTO op_encabezado (id_cliente, id_administrativo, tipo_op, nro_op, estado, modalidad, metodo_pago, fecha_emision, tercero)
+        VALUES (?, ?, 'M', 987654, 'pendiente', 'flete', 'transferencia', '2026-11-12', ?) RETURNING id`,
+        [id_cliente, user.id, JSON.stringify({ categoria: 'proveedor', id_proveedor: String(shell) })])).rows[0].id
+      await prueba.q(`INSERT INTO op_detalle_material (id_orden_pedido, id_producto, cantidad_pedida, precio_unitario) VALUES (?, ?, 2, 80000)`, [op, producto])
+      const [m] = await buscar('OP-987654')
+      assert.equal(m.monto, 160000); assert.match(m.motivo, /sin entregar/); assert.equal(m.link, `/ventas/${op}`)
+      const v = await llamar(EstacionesController, 'cuenta', { user, params: { id: shell } })
+      assert.match(await renderVista(v.vista, v.data), /OP-987654/)
+      const otra = await llamar(EstacionesController, 'cuenta', { user, params: { id: ypf } })
+      assert.doesNotMatch(await renderVista(otra.vista, otra.data), /OP-987654/)
+
+      await prueba.q(`UPDATE op_encabezado SET tercero = ? WHERE id = ?`, [JSON.stringify({ categoria: 'combustible', concepto: 'SHELL' }), op])
+      assert.match((await buscar('OP-987654'))[0].motivo, /Además no tiene estación elegida/)
+
+      await prueba.q(`UPDATE op_encabezado SET tercero = ? WHERE id = ?`, [JSON.stringify({ categoria: 'combustible', id_proveedor: String(shell) }), op])
+      const antes = await saldo(shell)
+      await VentasModel.entregar(op)
+      assert.match((await buscar('OP-987654'))[0].motivo, /no tiene el cobro registrado/)
+      await TransaccionesModel.crear({ tipo: 'Venta Viaje', id_op_encabezado: op, cliente_id: id_cliente, monto: 160000, metodo_pago: 'transferencia' })
+      assert.equal((await buscar('OP-987654')).length, 0)
+      assert.equal(await saldo(shell), antes - 160000)
+    })
+
+    it('la lista respeta el período y se dibuja en el inicio', async () => {
+      assert.ok((await EstacionesModel.sinImpactar({ desde: '2026-11-11', hasta: '2026-11-11' })).every(m => String(m.fecha).startsWith('2026-11-11')))
+      const v = await llamar(EstacionesController, 'index', { user })
+      const html = await renderVista(v.vista, v.data)
+      assert.match(html, /No impactan en la cuenta/); assert.match(html, /SIN-EST/)
+    })
+
+    it('la ficha del camión muestra también las cargas que están solo en Compras, sin sumarlas al consumo', async () => {
+      const query = { tab: 'combustible', preset: 'rango', fechaDesde: '2026-11-01', fechaHasta: '2026-11-30' }
+      const antes = (await CombustibleModel.resumen(camion, { desde: '2026-11-01', hasta: '2026-11-30' })).litros
+      await carga({ id_vehiculo: camion, id_proveedor: ypf, nro_factura: 'SOLO-COMPRAS', litros: 100 })
+      const v = await llamar(FlotaController, 'detalle', { user, params: { id: camion }, query })
+      const html = await renderVista(v.vista, v.data)
+      assert.equal(html.match(/SOLO-COMPRAS/g).length, 1); assert.match(html, /No suma al consumo/)
+      assert.equal(v.data.resumenComb.litros, antes)
+    })
+
+    it('Transacciones avisa las cargas pendientes de pago del período', async () => {
+      const query = { preset: 'rango', fechaDesde: '2026-11-20', fechaHasta: '2026-11-20' }
+      const ver = async (extra) => { const v = await llamar(TransaccionesController, 'index', { user, query: { ...query, ...extra } }); return renderVista(v.vista, v.data) }
+      assert.doesNotMatch(await ver(), /pendientes de pago/)
+      await carga({ fecha: '2026-11-20', id_proveedor: ypf, pendiente_pago: true })
+      assert.match(await ver(), /1 carga\(s\) de combustible por \$700/)
+      assert.doesNotMatch(await ver({ categoria: 'ventas' }), /pendientes de pago/)
+    })
+  })
 })

@@ -24,7 +24,7 @@ describe('vista Transacciones', () => {
   ]
   const locals = {
     titulo: 'Transacciones', movimientos, filtros, categorias: M.CATEGORIAS, codigoMov: M.codigo, codigoTx,
-    clienteSel: null, obras: [], periodoLabel: 'Noviembre 2026', pagina: 1, totalPaginas: 1, totalTransacciones: 4, scripts: [],
+    clienteSel: null, obras: [], periodoLabel: 'Noviembre 2026', pagina: 1, totalPaginas: 1, totalTransacciones: 4, scripts: [], combustiblePendiente: { pendiente: 0, pendienteCount: 0 },
     metricas: { entradas: 1300, salidas: 800, neto: 500, aCuenta: 500, cantidad: 4,
       conteo: { todas: 4, ventas: 2, alquileres: 0, pagos_clientes: 1, sueldos: 1, compras: 0, ajustes: 0 } },
   }

@@ -187,18 +187,24 @@
     </form></div>
   </div>
   <div class="card shadow-sm"><div class="card-body p-0">
-    <% if(!combustible.length){ %><div class="p-4 text-center text-muted">Sin cargas en el período.</div>
+    <%
+      // Todas las cargas del camión, también las que están solo en Compras / Pagos (con su aviso)
+      const cargasCamion = [...combustible, ...soloEnCompras].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+    %><% if(!cargasCamion.length){ %><div class="p-4 text-center text-muted">Sin cargas en el período.</div>
     <% } else { %>
     <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
       <thead><tr><th>Fecha</th><th>Hora</th><th>N° Factura</th><th>N° Remito</th><th>Estación</th><th>Chofer</th><th class="text-end">Litros</th><th class="text-end">Importe</th><th class="text-end">Km</th><th></th></tr></thead>
-      <tbody><% combustible.forEach(c => { %>
-        <tr><td><%= formatFecha(c.fecha) %></td><td><small><%= c.hora || '—' %></small></td>
+      <tbody><% cargasCamion.forEach(c => { %>
+        <tr class="<%= c.solo_compras ? 'table-warning' : '' %>"><td><%= formatFecha(c.fecha) %>
+          <% if (c.solo_compras) { %><small class="d-block text-muted">No suma al consumo: se registró en Compras / Pagos sin tildar «Impacta en autonomía del camión».</small><% } %></td><td><small><%= c.hora || '—' %></small></td>
           <td><small><%= c.nro_factura || '—' %></small></td><td><small><%= c.nro_remito || '—' %></small></td>
           <td><small class="text-muted"><%= c.estacion || '—' %></small></td>
-          <td><small><%= c.chofer_nombre || '—' %></small></td><td class="text-end"><%= c.litros %></td>
+          <td><small><%= c.chofer_nombre || '—' %></small></td><td class="text-end"><%= c.litros ?? '—' %></td>
           <td class="text-end"><%= money(c.costo_total) %></td><td class="text-end"><%= (c.km_al_cargar||0).toLocaleString('es-AR') %></td>
-          <td class="text-end"><% if (c.id_egreso) { %>
+          <td class="text-end"><% if (c.solo_compras) { %>
+            <a href="/compras/<%= c.id_egreso %>/editar" class="btn btn-sm btn-outline-secondary" title="Completar en Compras / Pagos"><%- icon('edit',{size:14}) %></a>
+          <% } else if (c.id_egreso) { %>
             <a href="/compras?categoria=combustible&vehiculo=<%= vehiculo.id %>" class="btn btn-sm btn-outline-secondary" title="Registrada desde Compras / Pagos: se elimina desde ahí, junto con el pago"><%- icon('receipt',{size:14}) %></a>
           <% } else { %><form action="/flota/<%= vehiculo.id %>/combustible/<%= c.id %>/eliminar" method="POST"><button class="btn btn-sm btn-outline-danger"><%- icon('trash',{size:14}) %></button></form><% } %></td>
         </tr><% }) %></tbody>

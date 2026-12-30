@@ -86,6 +86,7 @@ const FlotaController = {
         titulo: vehiculo.nombre || vehiculo.patente, vehiculo, tab, estados: FlotaModel.ESTADOS,
         documentos: await DocumentosModel.listar(ENTIDAD, vehiculo.id),
         combustible: await CombustibleModel.listar(vehiculo.id, { desde: periodo.desde, hasta: periodo.hasta }),
+        soloEnCompras: await CombustibleModel.soloEnCompras(vehiculo.id, { desde: periodo.desde, hasta: periodo.hasta }),
         resumenComb: await CombustibleModel.resumen(vehiculo.id, { desde: periodo.desde, hasta: periodo.hasta }),
         mantenimientos: await MantenimientoModel.listar(vehiculo.id, { desde: periodo.desde, hasta: periodo.hasta }),
         resumenMant: await MantenimientoModel.resumen(vehiculo.id, { desde: periodo.desde, hasta: periodo.hasta }),

@@ -1,0 +1,28 @@
+<%
+  // Combustible que no está en la cuenta de ninguna estación, con el motivo. Recibe `lista` (EstacionesModel.sinImpactar).
+  const TIPO_SI = { carga: 'Carga', pago: 'Pago', transferencia: 'Transf. de cliente' }
+  const plataSI = (n) => '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })
+%>
+<% if (lista.length) { %>
+<div class="card shadow-sm mb-3" id="sin-impactar">
+  <div class="card-header bg-white fw-semibold">No impactan en la cuenta (<%= lista.length %>)
+    <small class="text-muted fw-normal d-block">Existen en el sistema, pero no están sumados en las cifras ni en la deuda. Cada uno dice por qué.</small></div>
+  <div class="card-body p-0 table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th>Por qué no impacta</th><th class="text-end">Importe</th><th></th></tr></thead>
+      <tbody>
+        <% lista.forEach(m => { %>
+        <tr>
+          <td><small><%= formatFecha(m.fecha) %></small></td>
+          <td><span class="badge rounded-pill badge-pendiente"><%= TIPO_SI[m.tipo] %></span></td>
+          <td><small><%= m.detalle || '—' %></small></td>
+          <td><small><%= m.motivo %></small></td>
+          <td class="text-end fw-semibold"><%= m.monto == null ? 'Al cobrar' : plataSI(m.monto) %></td>
+          <td class="text-end"><a href="<%= m.link %>" class="btn btn-sm btn-outline-secondary">Ver</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
